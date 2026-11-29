@@ -154,6 +154,9 @@
     'Load failed': '불러오기 실패', 'Connection error': '연결 오류',
     "Couldn't load this image. Check your connection and try again.": '이미지를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
     'Assigned date': '할당 날짜',
+    'Back to previous image': '이전에 본 이미지로 돌아가기',
+    'Back to previous image [Backspace]': '이전에 본 이미지로 돌아가기 [Backspace]',
+    'Jump to this date in the gallery': '갤러리에서 이 날짜로 이동',
 
     'No other members': '다른 멤버 없음', 'No set assigned': '지정된 세트 없음',
     'Coverage unknown': '커버리지 확인 불가',
@@ -169,6 +172,7 @@
     'Report image': '이미지 신고', 'Reason': '사유', 'required': '필수', 'optional': '선택',
     'Incorrect date': '잘못된 날짜', 'Incorrect member': '잘못된 멤버', 'Incorrect group': '잘못된 그룹',
     'Missing or incorrect featured member': '누락되었거나 잘못된 참여 멤버', 'Other': '기타',
+    'Incorrect face data': '잘못된 얼굴 데이터', 'Pick a reason first': '먼저 사유를 선택하세요',
     'Comment': '댓글', 'Add a note...': '메모를 추가하세요...', 'Cancel': '취소', 'Submit': '제출',
     'thanks!': '감사합니다!',
 

@@ -1,4 +1,35 @@
-261116 – Added face boxes and face-aware thumbnail positioning, and other small improvements
+261129 – Filters now adapt to each other, lightbox back button, and other small improvements and bug fixes
+![filters before](261129/filters_before.webp)
+![filters with XHS selected](261129/filters_after_xhs.webp)
+![lightbox back button](261129/lightbox_back.webp)
+![report without a reason + face reason](261129/report_no_reason.webp)
+
+### Filters
+
+* The filter panel now **reflects what is actually available** based on your other active filters.
+* Every filter option shows how many images it would give when hovered.
+* Source counts, author counts, and co-member chips update live as other filters change.
+
+### Lightbox
+
+* Added a **back button** (or **Backspace**) to return to the previous image when jumping between random images.
+* Clicking the **assigned date** in the lightbox info bar now closes the lightbox and jumps the gallery to that date.
+
+### Favorites
+
+* Opening a favorite in the gallery you are already on now works even when your current filters hide that image.
+
+### Reporting
+
+* Added **Incorrect face data** as a report reason.
+* Trying to submit a report without picking a reason now shows what is missing instead of doing nothing.
+
+### Homepage
+
+* Images on the homepage now have the same hover shimmer as gallery images.
+
+
+261116 – Added face boxes, face-aware thumbnail positioning, and other small improvements
 ![tool](261116/python_SjASdbqscU.jpg)
 ![solo before](261116/msedge_mzFJB35PfW.webp)
 ![solo after](261116/msedge_Y3l26CbLsY.webp)

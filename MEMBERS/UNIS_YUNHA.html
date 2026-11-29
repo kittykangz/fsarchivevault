@@ -30,7 +30,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&display=swap" rel="stylesheet">    
 <script src="../log.js?v=a78a3a6d3d"></script>
 <script src="glass-lens.js?v=ebb03382ca"></script>
-<script src="../i18n.js?v=55f3b53fe5"></script>
+<script src="../i18n.js?v=7df2d03590"></script>
 <script src="../typer.js?v=0c9f566b98"></script>
 <script src="../sound-fx.js?v=a592b97ef0"></script>
 <script src="../accent-theme.js?v=6de7bee351"></script>
@@ -134,7 +134,7 @@ body.loading {
 .pfp-fx .fl { fill: var(--gold); stroke: none; }
 .pfp-fx .tx { fill: var(--gold); font: 8px "DM Mono", monospace; letter-spacing: 0.08em; }
 </style>
-<link rel="stylesheet" href="style.css?v=a3ff4ec146">
+<link rel="stylesheet" href="style.css?v=b97d841490">
 <div id="auth-container"></div>
 <div id="topbar-container"></div>
 <div id="footer-container"></div>
@@ -151,12 +151,13 @@ body.loading {
     </div>
     <div class="report-modal-meta" id="report-modal-meta"></div>
     <div class="report-modal-body">
-      <div class="report-modal-label">Reason <span class="report-optional">required</span></div>
+      <div class="report-modal-label">Reason <span class="report-optional" id="report-required">required</span></div>
       <div class="report-reasons" id="report-reasons">
         <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="wrong_date" hidden><span>Incorrect date</span></label>
         <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="wrong_member" hidden><span>Incorrect member</span></label>
         <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="wrong_group" hidden><span>Incorrect group</span></label>
         <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="wrong_featured" hidden><span>Missing or incorrect featured member</span></label>
+        <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="wrong_faces" hidden><span>Incorrect face data</span></label>
         <label class="report-reason"><div class="report-checkbox"></div><input type="checkbox" value="other" hidden><span>Other</span></label>
       </div>
       <div class="report-modal-label">
@@ -166,10 +167,11 @@ body.loading {
     </div>
     <div class="report-modal-footer">
       <button class="report-btn" id="report-cancel">Cancel</button>
-      <button class="report-btn report-btn-submit" id="report-submit" disabled>Submit</button>
+      <button class="report-btn report-btn-submit is-disabled" id="report-submit" aria-disabled="true">Submit</button>
         <div id="report-success-popup" class="report-success-popup">
         thanks! <i class="ti ti-heart"></i>
-        </div>      
+        </div>
+        <div id="report-reason-popup" class="report-success-popup report-error-popup">Pick a reason first</div>      
     </div>
   </div>
 </div>
@@ -293,11 +295,11 @@ body.loading {
                 <i class="ti ti-sparkles"></i>
                 Try the new filters!
             </div>         -->
-        <div class="ctl-stamp" id="ctlStamp" data-ts="1794821416">
+        <div class="ctl-stamp" id="ctlStamp" data-ts="1795960850">
           <span class="ctl-dot"></span>
           <span class="ctl-lab ctl-lab-full">Last updated</span>
           <span class="ctl-lab ctl-lab-short">Updated</span>
-          <span class="ctl-date" data-i18n-skip>261116<span class="ctl-time">04:30</span></span>
+          <span class="ctl-date" data-i18n-skip>261129<span class="ctl-time">09:00</span></span>
           <span class="ctl-ago" id="ctlAgo"></span>
         </div>
         </div>
@@ -714,6 +716,9 @@ body.loading {
 			</div>              
               <div id="lbClose" aria-label="Close">
                 <i class="ti ti-x" aria-hidden="true"></i>
+              </div>
+              <div id="lbBack" role="button" aria-label="Back to previous image" title="Back to previous image [Backspace]">
+                <i class="ti ti-arrow-back-up" aria-hidden="true"></i>
               </div>
               <div id="lbPrev" class="lb-btn" aria-label="Previous Image">
                 <i class="ti ti-chevron-left" aria-hidden="true"></i>
@@ -2949,20 +2954,25 @@ var currentIndex = -1;
 			try { scrollbarEl.releasePointerCapture(tl.pointer); } catch (err) {}
 			document.body.classList.remove('dragging-timeline');
 			const gallery = location.pathname.split('/').pop().replace('.html', '');
-			const endScroll = Math.round(scroller.scrollTop);
+			// scroll positions logged as % of the gallery's scrollable height (0pct = top, 100pct = bottom)
+			const scrollPct = (v) => {
+				const max = scroller.scrollHeight - scroller.clientHeight;
+				return (max > 0 ? Math.min(100, Math.max(0, (v / max) * 100)) : 0).toFixed(1) + 'pct';
+			};
+			const endPct = scrollPct(scroller.scrollTop);
 			if (tl.moves === 0 && tl.snap) {
 				const b = tl.buckets[tl.snap.i];
 				new Image().src = `https://terril.duckdns.org/event/marker-click/${gallery}/${b.year}/${b.month}`;
 				SoundFX.play('deep_click');
 			} else if (tl.moves === 0 && tl.fromTrack) {
-				new Image().src = `https://terril.duckdns.org/event/timeline-track-click/${gallery}/${endScroll}`;
+				new Image().src = `https://terril.duckdns.org/event/timeline-track-click/${gallery}/${endPct}`;
 			} else {
 				const dragDuration = Math.round(performance.now() - tl.startTime);
 				new Image().src =
 					`https://terril.duckdns.org/event/timeline-drag` +
 					`/${gallery}` +
-					`/${Math.round(tl.startScroll)}` +
-					`/${endScroll}` +
+					`/${scrollPct(tl.startScroll)}` +
+					`/${endPct}` +
 					`/${dragDuration}ms` +
 					`?ascending=${window.ascending ? 1 : 0}`;
 			}
@@ -4303,7 +4313,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 		logEvent(`filter-assigned/${galleryName}/${[...filterState.assigned].join(',') || 'none'}`)
 	);
 	setupToggleGroup('fp-source', 'sources', () =>
-		logEvent(`filter-source/${galleryName}/${[...filterState.sources].join(',') || 'none'}`)
+		// 'cleared' (no source selected) vs 'none' (the "None" source chip) must stay distinguishable
+		logEvent(`filter-source/${galleryName}/${[...filterState.sources].join(',') || 'cleared'}`)
 	);
 	setupToggleGroup('fp-member-count', 'memberCount', () => {
 		rebuildCoMemberChips();
@@ -4683,6 +4694,19 @@ const lightbox = document.getElementById('lightbox'),
 	lbFillRatio = document.getElementById('lbFillRatio'),
 	lbFt = document.getElementById('lbFt');
 const lbDateLabel = document.getElementById("lbDateLabel");
+
+// assigned date in the infobar: close the lightbox and scroll the gallery to that date
+lbDate.addEventListener('click', e => {
+	const meta = window.currentLightboxMeta;
+	if (!meta || !meta.assigned || !/^\d{6}$/.test(meta.yymmdd || '')) return;
+	e.stopPropagation();
+	const input = document.getElementById('dateSearch');
+	if (!input) return;
+	logEvent(`lb-date-jump/${galleryName}/${meta.yymmdd}`);
+	input.value = meta.yymmdd;
+	closeLightbox();
+	window.scrollToDate();
+});
 
 lbFt.addEventListener('click', e => {
 	const a = e.target.closest('a.lb-ft-member');
@@ -5614,8 +5638,34 @@ function setSpinner(on) {
 	}
 }
 window.closeLightbox = closeLightbox;
+// Back history for random jumps only: random (button / R) pushes the image being left;
+// any other navigation (arrows, post strip, deep link...) drops the history, so the back
+// button only shows while you're hopping between random images.
+const LB_BACK_MAX = 50;
+let lbBackStack = [];
+let lbHistNav = false;
+function lbSyncBack() {
+	const btn = document.getElementById('lbBack');
+	if (btn) btn.classList.toggle('on', lbBackStack.length > 0);
+}
+function lbBack(via) {
+	const all = window.allItems || [];
+	while (lbBackStack.length) {
+		const name = lbBackStack.pop();
+		const idx = all.findIndex(it => it.filename === name);
+		if (idx < 0) continue; // filtered out since: skip to the one before
+		lbHistNav = true;
+		openLightbox(idx); // openLightbox plays the click sound: don't add a second one here
+		logEvent(`lb-back/${galleryName}/${via}/${lbBackStack.length}left`);
+		return;
+	}
+	lbSyncBack();
+}
 window.openLightbox = function(idx) {
 	SoundFX.play('generic_click');
+	if (!lbHistNav) lbBackStack.length = 0;
+	lbHistNav = false;
+	lbSyncBack();
 	currentIndex = idx;
 	preloadRandomPick();
 	const requestIndex = idx;
@@ -5642,8 +5692,11 @@ window.openLightbox = function(idx) {
 		lbFilename.textContent = meta.filename;
 		document.getElementById('lbMetaFilename').textContent =
 			meta.filename.replace(/\.[^/.]+$/, '');
+		lbDate.classList.toggle('lb-date-jump', !!meta.assigned);
+		if (meta.assigned) lbDate.title = 'Jump to this date in the gallery';
+		else lbDate.removeAttribute('title');
 		lbDate.innerHTML = meta.assigned ?
-			`<span class="item-status assigned" <i class="ti ti-check"></i>${meta.yymmdd}</span>` :
+			`<span class="item-status assigned"><i class="ti ti-check"></i>${meta.yymmdd}</span>` :
 			`<span class="item-status unassigned" title="Not assigned to a date yet"><i class="ti ti-alert-triangle"></i><span class="txt-unassigned">Not assigned</span></span>`;
 		if (meta.assigned) {
 			lbDateLabel.textContent = `Assigned: ${meta.yymmdd}`;
@@ -6141,6 +6194,8 @@ function handleLightboxLoadError(err, requestIndex) {
 document.getElementById('lightboxErrorRetry').onclick = function() {
 	document.getElementById('lightboxError').classList.add('hidden');
 	lightbox.classList.remove('load-failed');
+	logEvent(`lb-retry/${galleryName}`);
+	lbHistNav = true; // a retry isn't navigation: keep the back history
 	if (currentIndex >= 0) openLightbox(currentIndex);
 };
 
@@ -6399,6 +6454,8 @@ function closeLightbox() {
 	window.removeEventListener('resize', adjustWrapperTop);
 	if (window.LBPost) window.LBPost.clear(true);
 	currentIndex = -1;
+	lbBackStack.length = 0;
+	lbSyncBack();
 	if (window.lbFaces) window.lbFaces.clear();
 	deactivateLens();
 	if (glassLens && typeof glassLens.destroy === 'function') {
@@ -6526,10 +6583,19 @@ function openRandomFromLightbox() {
 	let idx = takeRandomPick();
 	if (idx === currentIndex) idx = -1;
 	if (idx < 0) do { idx = Math.floor(Math.random() * all.length); } while (idx === currentIndex);
-	SoundFX.play('generic_click');
+	const leaving = !lightbox.classList.contains('hidden') ? all[currentIndex] : null;
+	if (leaving) {
+		lbBackStack.push(leaving.filename);
+		if (lbBackStack.length > LB_BACK_MAX) lbBackStack.shift();
+	}
+	lbHistNav = true;
 	openLightbox(idx);
 	logEvent(`random-lb/${galleryName}`);
 }
+document.getElementById('lbBack').addEventListener('click', e => {
+	e.stopPropagation();
+	lbBack('click');
+});
 const THEATRE_KEY = 'lbTheatreRestore';
 function theatreOn() {
 	return lightbox.classList.contains('details-closed') &&
@@ -6670,6 +6736,11 @@ lbClose.addEventListener('click', closeLightbox); lightbox.addEventListener('cli
 	if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey && !e.altKey &&
 		!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && !e.target.isContentEditable) {
 		locateInGallery();
+	}
+	if (e.key === 'Backspace' && lbBackStack.length && !e.ctrlKey && !e.metaKey && !e.altKey &&
+		!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && !e.target.isContentEditable) {
+		e.preventDefault();
+		lbBack('key');
 	}
 	if (e.key === 'ArrowRight') { if (e.shiftKey) { if (window.LBPost) window.LBPost.step(1); } else showNext(); }
 	if (e.key === 'ArrowLeft') { if (e.shiftKey) { if (window.LBPost) window.LBPost.step(-1); } else showPrev(); }
@@ -7000,8 +7071,6 @@ let dragReleaseTimer = null;
 let applyTimer = null;
 let sizeDataMin = 0,
 	sizeDataMax = 0;
-let slidersInited = false;
-let dateInited = false;
 
 function formatBytes(b) {
 	if (b < 1024) return b + ' B';
@@ -7042,40 +7111,56 @@ function ensureOriginal() {
 	}
 }
 
+// One bit per filter group. filterMask() returns the groups an item FAILS (0 = item passes
+// everything). The same masks drive the faceted panel: an item counts toward a group's
+// options when it passes every OTHER group, i.e. (mask & ~bit) === 0.
+const FB = { ori: 1, cnt: 2, asg: 4, src: 8, com: 16, au: 32, size: 64, date: 128, res: 256 };
+
+function filterMask(item) {
+	let m = 0;
+	if (filterState.orientation.size > 0 &&
+		!filterState.orientation.has(getOrientation(item.width, item.height))) m |= FB.ori;
+	if (filterState.memberCount.size > 0 &&
+		!filterState.memberCount.has((item.ft?.length || 0) + 1)) m |= FB.cnt;
+	if (filterState.assigned.size > 0) {
+		const isAssigned = item.assigned === true;
+		const wantA = filterState.assigned.has('assigned');
+		const wantU = filterState.assigned.has('unassigned');
+		if ((wantA && !wantU && !isAssigned) || (wantU && !wantA && isAssigned)) m |= FB.asg;
+	}
+	if (filterState.sources.size > 0 && !filterState.sources.has(item.src || 'none')) m |= FB.src;
+	if (filterState.coMembers.size > 0) {
+		const ft = item.ft || [];
+		for (const c of filterState.coMembers) {
+			if (!ft.includes(c)) { m |= FB.com; break; }
+		}
+	}
+	if (filterState.authors.size > 0 && !filterState.authors.has(item.au || 0)) m |= FB.au;
+	if ((filterState.sizeMin !== null && (item.size || 0) < filterState.sizeMin) ||
+		(filterState.sizeMax !== null && (item.size || 0) > filterState.sizeMax)) m |= FB.size;
+	if ((filterState.dateMin !== null && (item.date || 0) < filterState.dateMin) ||
+		(filterState.dateMax !== null && (item.date || 0) > filterState.dateMax)) m |= FB.date;
+	if (filterState.resMin !== null || filterState.resMax !== null) {
+		const mp = ((item.width || 0) * (item.height || 0)) / 1_000_000;
+		if ((filterState.resMin !== null && mp < filterState.resMin) ||
+			(filterState.resMax !== null && mp > filterState.resMax)) m |= FB.res;
+	}
+	return m;
+}
+
+function computeMasks(items) {
+	const masks = new Uint16Array(items.length);
+	for (let i = 0; i < items.length; i++) masks[i] = filterMask(items[i]);
+	return masks;
+}
+
 function applyFilters(skipEnsure = false) {
 	if (!skipEnsure) ensureOriginal();
-	const filtered = originalAllItems.filter(item => {
-		if (filterState.orientation.size > 0) {
-			const o = getOrientation(item.width, item.height);
-			if (!filterState.orientation.has(o)) return false;
-		}
-		if (filterState.memberCount.size > 0) {
-			const count = (item.ft?.length || 0) + 1;
-			if (!filterState.memberCount.has(count)) return false;
-		}
-		if (filterState.assigned.size > 0) {
-			const isAssigned = item.assigned === true;
-			if (filterState.assigned.has('assigned') && !filterState.assigned.has('unassigned') && !isAssigned) return false;
-			if (filterState.assigned.has('unassigned') && !filterState.assigned.has('assigned') && isAssigned) return false;
-		}
-		if (filterState.sources.size > 0 && !filterState.sources.has(item.src || 'none')) return false;
-		if (filterState.coMembers.size > 0) {
-			for (const m of filterState.coMembers) {
-				if (!(item.ft || []).includes(m)) return false;
-			}
-		}
-		if (filterState.authors.size > 0 && !filterState.authors.has(item.au || 0)) return false;
-		if (filterState.sizeMin !== null && (item.size || 0) < filterState.sizeMin) return false;
-		if (filterState.sizeMax !== null && (item.size || 0) > filterState.sizeMax) return false;
-		if (filterState.dateMin !== null && (item.date || 0) < filterState.dateMin) return false;
-		if (filterState.dateMax !== null && (item.date || 0) > filterState.dateMax) return false;
-		if (filterState.resMin !== null || filterState.resMax !== null) {
-			const mp = ((item.width || 0) * (item.height || 0)) / 1_000_000;
-			if (filterState.resMin !== null && mp < filterState.resMin) return false;
-			if (filterState.resMax !== null && mp > filterState.resMax) return false;
-		}
-		return true;
-	});
+	const masks = computeMasks(originalAllItems);
+	const filtered = [];
+	for (let i = 0; i < originalAllItems.length; i++) {
+		if (masks[i] === 0) filtered.push(originalAllItems[i]);
+	}
 	if (filtered.length === originalAllItems.length) {
 		const snap = originalAllItems;
 		originalAllItems = null;
@@ -7087,6 +7172,7 @@ function applyFilters(skipEnsure = false) {
 		updateIndicator(0, 0);
 		updateFilterBtn();
 		updateTimelineBar();
+		refreshFacets(snap, masks);
 		return;
 	}
 	filtered.forEach((item, i) => {
@@ -7098,7 +7184,155 @@ function applyFilters(skipEnsure = false) {
 	if (spacer) spacer.style.height = computeVirtualPositions.totalHeight + "px";
 	updateIndicator(filtered.length, originalAllItems.length);
 	updateFilterBtn();
+	refreshFacets(originalAllItems, masks);
 }
+
+// Faceted panel: every option shows what it would give combined with the OTHER active
+// groups. Options that would give nothing are disabled; an active option that dropped to
+// zero stays clickable (so it can be turned off) but is marked .fp-empty.
+let sourceReady = false;
+
+function facetToggles(container, counts, showCount) {
+	if (!container) return;
+	container.querySelectorAll('.fp-toggle').forEach(btn => {
+		const v = btn.dataset.value;
+		const n = (counts instanceof Map ? counts.get(parseInt(v, 10)) : counts[v]) || 0;
+		const active = btn.classList.contains('active');
+		btn.disabled = n === 0 && !active;
+		btn.classList.toggle('fp-empty', n === 0 && active);
+		btn.title = `${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
+		if (showCount) {
+			const c = btn.querySelector('.fp-src-count');
+			if (c) c.textContent = n ? n.toLocaleString() : '0';
+		}
+	});
+}
+
+function refreshFacets(items, masks) {
+	if (!items) {
+		items = originalAllItems || window.allItems || [];
+		masks = computeMasks(items);
+	}
+	const ori = { portrait: 0, landscape: 0, square: 0 };
+	const asg = { assigned: 0, unassigned: 0 };
+	const src = { x: 0, xhs: 0, news: 0, none: 0 };
+	const cnt = new Map();
+	const au = new Map();
+	// slider ranges: min/max of each value over the items that pass every OTHER filter
+	const rng = { size: [Infinity, -Infinity], date: [Infinity, -Infinity], res: [Infinity, -Infinity] };
+	const widen = (k, v) => {
+		if (!(v > 0)) return;
+		const r = rng[k];
+		if (v < r[0]) r[0] = v;
+		if (v > r[1]) r[1] = v;
+	};
+	for (let i = 0; i < items.length; i++) {
+		const m = masks[i];
+		if (m & (m - 1)) continue; // fails 2+ groups: can't be reached by changing just one
+		const it = items[i];
+		if (!(m & ~FB.size)) widen('size', it.size || 0);
+		if (!(m & ~FB.date)) widen('date', it.date || 0);
+		if (!(m & ~FB.res)) widen('res', ((it.width || 0) * (it.height || 0)) / 1_000_000);
+		if (!(m & ~FB.ori)) {
+			const o = getOrientation(it.width, it.height);
+			if (o) ori[o]++;
+		}
+		if (!(m & ~FB.cnt)) {
+			const c = (it.ft?.length || 0) + 1;
+			cnt.set(c, (cnt.get(c) || 0) + 1);
+		}
+		if (!(m & ~FB.asg)) asg[it.assigned === true ? 'assigned' : 'unassigned']++;
+		if (!(m & ~FB.src)) {
+			const s = it.src || 'none';
+			if (s in src) src[s]++;
+		}
+		if (!(m & ~FB.au)) {
+			const a = it.au || 0;
+			au.set(a, (au.get(a) || 0) + 1);
+		}
+	}
+	facetToggles(document.getElementById('fp-orientation'), ori, false);
+	facetToggles(document.getElementById('fp-assigned'), asg, false);
+	if (sourceReady) facetToggles(document.getElementById('fp-source'), src, true);
+	facetToggles(document.getElementById('fp-member-count'), cnt, false);
+	authorsApplyFacet(au);
+	rebuildCoMemberChips(items, masks);
+	for (const k in rng) narrowSlider(k, rng[k][0], rng[k][1]);
+}
+window.refreshFacets = refreshFacets;
+
+// Re-fit a range slider to [mn, mx]. Its own filter value (if any) is kept as an absolute
+// value and its thumb is re-placed inside the new range (pinned to the edge if it falls
+// outside), so loosening the other filters brings the old position back.
+const SLIDER_CFG = {
+	size: {
+		lo: 'fp-size-lo', hi: 'fp-size-hi', min: 'sizeMin', max: 'sizeMax',
+		set: (a, b) => { sizeDataMin = a; sizeDataMax = b; },
+		draw: (l, h) => { updateSizeReadout(l, h); updateSizeFill(l, h); },
+	},
+	date: {
+		lo: 'fp-date-lo', hi: 'fp-date-hi', min: 'dateMin', max: 'dateMax',
+		set: (a, b) => { dateDataMin = a; dateDataMax = b; },
+		draw: (l, h) => { updateDateReadout(l, h); updateDateFill(l, h); },
+	},
+	res: {
+		lo: 'fp-res-lo', hi: 'fp-res-hi', min: 'resMin', max: 'resMax',
+		set: (a, b) => { resDataMin = a; resDataMax = b; },
+		draw: (l, h) => { updateResReadout(l, h); updateResFill(l, h); },
+	},
+};
+
+function narrowSlider(kind, mn, mx) {
+	const c = SLIDER_CFG[kind];
+	const lo = document.getElementById(c.lo);
+	const hi = document.getElementById(c.hi);
+	if (!lo || !hi) return;
+	const empty = !(mn <= mx);
+	lo.disabled = hi.disabled = empty;
+	if (empty) return; // nothing left to range over: leave the slider where it was
+	c.set(mn, mx);
+	const span = mx - mn;
+	// exact (fractional) positions for the readout + fill, so they show the real filter value;
+	// the range inputs themselves only take whole steps
+	const pct = v => span > 0 ? Math.min(100, Math.max(0, ((v - mn) / span) * 100)) : 0;
+	const fmin = filterState[c.min], fmax = filterState[c.max];
+	const lv = fmin === null ? 0 : pct(fmin);
+	const hv = fmax === null ? 100 : (span > 0 ? Math.max(lv, pct(fmax)) : 100);
+	lo.value = Math.round(lv);
+	hi.value = Math.round(hv);
+	c.draw(lv, hv);
+}
+
+// Deep links (favorites, copy-link, locate) into THIS gallery: if the target image exists
+// but the current filters hide it, turn off only the filter groups that exclude it.
+function clearFiltersBlocking(name) {
+	if (!originalAllItems) return false;
+	const stem = s => String(s).replace(/\.[^./]+$/, '').toLowerCase();
+	let it = originalAllItems.find(x => x.filename === name);
+	if (!it) {
+		const want = stem(name);
+		it = originalAllItems.find(x => stem(x.filename) === want);
+	}
+	if (!it) return false;
+	const m = filterMask(it);
+	if (!m) return false;
+	const cleared = [];
+	if (m & FB.ori) { filterState.orientation.clear(); cleared.push('orientation'); }
+	if (m & FB.cnt) { filterState.memberCount.clear(); filterState.coMembers.clear(); cleared.push('membercount'); }
+	else if (m & FB.com) { filterState.coMembers.clear(); cleared.push('comember'); }
+	if (m & FB.asg) { filterState.assigned.clear(); cleared.push('assigned'); }
+	if (m & FB.src) { filterState.sources.clear(); sourceResetUI(); cleared.push('sources'); }
+	if (m & FB.au) { filterState.authors.clear(); authorsResetUI(); cleared.push('authors'); }
+	if (m & FB.size) { filterState.sizeMin = null; filterState.sizeMax = null; resetSizeSliderUI(); cleared.push('size'); }
+	if (m & FB.date) { filterState.dateMin = null; filterState.dateMax = null; resetDateSliderUI(); cleared.push('date'); }
+	if (m & FB.res) { filterState.resMin = null; filterState.resMax = null; resetResSliderUI(); cleared.push('res'); }
+	updateAllToggleUI();
+	applyFilters();
+	updateSettingsBox();
+	logEvent(`deeplink-clear-filters/${galleryName}/${cleared.join(',')}`);
+	return true;
+}
+window.clearFiltersBlocking = clearFiltersBlocking;
 
 function resetFilters() {
 	filterState.orientation.clear();
@@ -7134,7 +7368,7 @@ function resetFilters() {
 	resetDateSliderUI();
 	updateFilterBtn();
 	updateSettingsBox();
-	rebuildCoMemberChips();
+	refreshFacets();
 	const bar = document.getElementById('filter-indicator');
 	if (bar) bar.classList.add('hidden');
 	logEvent(`filter-reset-all/${galleryName}`);
@@ -7216,8 +7450,8 @@ function updateFilterBtn() {
 function updateAllToggleUI() {
 	document.querySelectorAll('#fp-orientation .fp-toggle').forEach(b =>
 		b.classList.toggle('active', filterState.orientation.has(b.dataset.value)));
-	document.querySelectorAll('#fp-memberCount .fp-toggle').forEach(b =>
-		b.classList.toggle('active', filterState.memberCount.has(b.dataset.value)));
+	document.querySelectorAll('#fp-member-count .fp-toggle').forEach(b =>
+		b.classList.toggle('active', filterState.memberCount.has(parseInt(b.dataset.value, 10))));
 	document.querySelectorAll('#fp-assigned .fp-toggle').forEach(b =>
 		b.classList.toggle('active', filterState.assigned.has(b.dataset.value)));
 	document.querySelectorAll('#fp-source .fp-toggle').forEach(b =>
@@ -7242,20 +7476,6 @@ function setupToggleGroup(containerId, stateKey, logFn) {
 			if (logFn) logFn();
 		});
 	});
-}
-
-function initSizeSliderBounds() {
-	const items = originalAllItems || window.allItems;
-	const sizes = items.map(i => i.size || 0).filter(s => s > 0);
-	if (!sizes.length) return;
-	sizeDataMin = Math.min(...sizes);
-	sizeDataMax = Math.max(...sizes);
-	const lo = document.getElementById('fp-size-lo');
-	const hi = document.getElementById('fp-size-hi');
-	if (lo) lo.value = 0;
-	if (hi) hi.value = 100;
-	updateSizeReadout(0, 100);
-	updateSizeFill(0, 100);
 }
 
 function sliderValToSize(pct) {
@@ -7391,20 +7611,6 @@ function updateDateFill(loPct, hiPct) {
 	fill.style.width = (hiPct - loPct) + '%';
 }
 
-function initDateSliderBounds() {
-	const items = originalAllItems || window.allItems;
-	const dates = items.map(i => i.date || 0).filter(d => d > 0);
-	if (!dates.length) return;
-	dateDataMin = Math.min(...dates);
-	dateDataMax = Math.max(...dates);
-	const lo = document.getElementById('fp-date-lo');
-	const hi = document.getElementById('fp-date-hi');
-	if (lo) lo.value = 0;
-	if (hi) hi.value = 100;
-	updateDateReadout(0, 100);
-	updateDateFill(0, 100);
-}
-
 function resetDateSliderUI() {
 	const lo = document.getElementById('fp-date-lo');
 	const hi = document.getElementById('fp-date-hi');
@@ -7488,22 +7694,6 @@ function updateResFill(loPct, hiPct) {
 	if (!fill) return;
 	fill.style.left = loPct + '%';
 	fill.style.width = (hiPct - loPct) + '%';
-}
-
-function initResSliderBounds() {
-	const items = originalAllItems || window.allItems;
-	const mps = items
-		.map(i => ((i.width || 0) * (i.height || 0)) / 1_000_000)
-		.filter(mp => mp > 0);
-	if (!mps.length) return;
-	resDataMin = Math.min(...mps);
-	resDataMax = Math.max(...mps);
-	const lo = document.getElementById('fp-res-lo');
-	const hi = document.getElementById('fp-res-hi');
-	if (lo) lo.value = 0;
-	if (hi) hi.value = 100;
-	updateResReadout(0, 100);
-	updateResFill(0, 100);
 }
 
 function resetResSliderUI() {
@@ -7634,6 +7824,7 @@ function initMemberCountButtons() {
 		btn.dataset.value = count;
 		btn.classList.toggle('active', filterState.memberCount.has(count));
 		btn.addEventListener('click', () => {
+			if (btn.disabled) return;
 			const val = parseInt(btn.dataset.value);
 			if (filterState.memberCount.has(val)) {
 				filterState.memberCount.delete(val);
@@ -7651,6 +7842,7 @@ function initMemberCountButtons() {
 		container.appendChild(btn);
 	});
 	container.dataset.inited = '1';
+	refreshFacets();
 }
 
 function setupPanelToggle() {
@@ -7670,16 +7862,8 @@ function setupPanelToggle() {
 		panel.classList.toggle('hidden');
 		if (opening) {
 			positionPanel();
-			if (!slidersInited) {
-				initSizeSliderBounds();
-				initResSliderBounds();
-				slidersInited = true;
-			}
-			if (!dateInited) {
-				initDateSliderBounds();
-				dateInited = true;
-			}
 			initMemberCountButtons();
+			refreshFacets();
 			requestAnimationFrame(() => {
 				requestAnimationFrame(updateChevron);
 			});
@@ -7810,7 +7994,7 @@ function authorsApply(items, table, codeMap) {
 		const count = counts.get(i + 1) || 0;
 		if (!count) return;
 		const name = String(t.n || '');
-		rows.push({ code: i + 1, name, nameLc: name.toLowerCase(), handle: String(t.h || ''), count, unknown: false });
+		rows.push({ code: i + 1, name, nameLc: name.toLowerCase(), handle: String(t.h || ''), count, fcount: count, unknown: false });
 	});
 	if (rows.length === 0) {
 		authorsReady = false;
@@ -7827,7 +8011,7 @@ function authorsApply(items, table, codeMap) {
 	}
 	rows.sort((a, b) => (b.count - a.count) || (a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0));
 	if (unknown > 0) {
-		rows.push({ code: 0, name: 'Unknown source', nameLc: 'unknown source', handle: '', count: unknown, unknown: true });
+		rows.push({ code: 0, name: 'Unknown source', nameLc: 'unknown source', handle: '', count: unknown, fcount: unknown, unknown: true });
 	}
 	authorRows = rows;
 	authorRowByCode = new Map(rows.map(r => [r.code, r]));
@@ -7841,12 +8025,30 @@ function authorsApply(items, table, codeMap) {
 	authorsInitDom();
 	authorsReady = true;
 	sec.classList.remove('hidden');
+	authorFacetSig = '';
 	authorsRenderList(false);
 	authorsAttachTyper();
 	authorsRefreshChevron();
 	authorsRemarkLightboxHandle();
+	refreshFacets();
 }
 window.authorsApply = authorsApply;
+
+// Faceted author list: fcount = images this author has under the other active filters.
+// Authors at 0 drop out of the list (unless selected); the list only re-renders when the
+// counts actually change, so ticking authors doesn't reshuffle it.
+let authorFacetSig = '';
+function authorsApplyFacet(counts) {
+	if (!authorsReady || !authorRows.length) return;
+	let sig = '';
+	for (const r of authorRows) {
+		r.fcount = counts.get(r.code) || 0;
+		sig += r.fcount + ',';
+	}
+	if (sig === authorFacetSig) return;
+	authorFacetSig = sig;
+	authorsRenderList(false);
+}
 window.authorsLoading = authorsLoading;
 
 // Source filter: every item is tagged with the tier that resolved it (x / xhs / news, or 'none'
@@ -7877,6 +8079,8 @@ function sourceApply(items, tierMap) {
 	});
 	const present = Object.values(counts).filter(n => n > 0).length;
 	sec.classList.toggle('hidden', present < 2);
+	sourceReady = true;
+	refreshFacets();
 }
 window.sourceApply = sourceApply;
 
@@ -7925,9 +8129,13 @@ function authorsInitDom() {
 
 function authorsComputeView() {
 	const q = authorQuery;
-	if (!q) return authorRows;
+	const rows = authorRows
+		.filter(r => r.fcount > 0 || filterState.authors.has(r.code))
+		.sort((a, b) => (a.unknown - b.unknown) || (b.fcount - a.fcount) ||
+			(a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0));
+	if (!q) return rows;
 	const hits = [];
-	for (const r of authorRows) {
+	for (const r of rows) {
 		let rank = -1;
 		if (r.handle.startsWith(q) || r.nameLc.startsWith(q)) rank = 0;
 		else if (r.handle.includes(q) || r.nameLc.includes(q)) rank = 1;
@@ -7941,7 +8149,7 @@ function authorsBuildRow(r) {
 	const on = filterState.authors.has(r.code);
 	const row = document.createElement('button');
 	row.type = 'button';
-	row.className = 'fp-author-item' + (on ? ' active' : '') + (r.unknown ? ' unknown' : '');
+	row.className = 'fp-author-item' + (on ? ' active' : '') + (r.unknown ? ' unknown' : '') + (r.fcount === 0 ? ' fp-empty' : '');
 	row.dataset.code = String(r.code);
 	row.setAttribute('role', 'checkbox');
 	row.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -7971,7 +8179,7 @@ function authorsBuildRow(r) {
 
 	const count = document.createElement('span');
 	count.className = 'fp-author-count';
-	count.textContent = r.count.toLocaleString();
+	count.textContent = r.fcount.toLocaleString();
 
 	row.appendChild(box);
 	row.appendChild(main);
@@ -8013,7 +8221,9 @@ function authorsRenderList(keepScroll) {
 function authorsUpdateReadout() {
 	const el = document.getElementById('fp-author-readout');
 	if (!el) return;
-	const total = authorRows.length.toLocaleString();
+	let avail = 0;
+	for (const r of authorRows) if (r.fcount > 0 || filterState.authors.has(r.code)) avail++;
+	const total = avail.toLocaleString();
 	const n = filterState.authors.size;
 	el.textContent = n > 0 ? `${n} / ${total}` : total;
 }
@@ -8589,24 +8799,24 @@ function getMaxCoMembers() {
 	return Math.max(...filterState.memberCount) - 1;
 }
 
-function buildCoMemberPool() {
-	const items = originalAllItems || window.allItems;
-	const counts = filterState.memberCount;
-	const scoped = counts.size > 0 ?
-		items.filter(it => counts.has((it.ft?.length || 0) + 1)) :
-		items;
-	if (scoped.length === 0) return [];
+// Pool = co-members present in images that pass every filter except the co-member one.
+// Members found in every one of those images are left out (picking them changes nothing),
+// but a member that is already selected always stays so it can be turned off.
+function buildCoMemberPool(items, masks) {
 	const memberImageCount = new Map();
-	for (const item of scoped) {
-		for (const m of (item.ft || [])) {
+	let total = 0;
+	for (let i = 0; i < items.length; i++) {
+		if (masks[i] & ~FB.com) continue;
+		total++;
+		for (const m of (items[i].ft || [])) {
 			memberImageCount.set(m, (memberImageCount.get(m) || 0) + 1);
 		}
 	}
-	const total = scoped.length;
 	const pool = [];
 	for (const [member, count] of memberImageCount) {
-		if (count < total) pool.push(member);
+		if (count < total || filterState.coMembers.has(member)) pool.push(member);
 	}
+	for (const m of filterState.coMembers) if (!pool.includes(m)) pool.push(m);
 	return pool.sort();
 }
 
@@ -8614,26 +8824,36 @@ function getMemberDisplayName(fullPath) {
 	return fullPath.split('/').pop();
 }
 
-function rebuildCoMemberChips() {
+function rebuildCoMemberChips(items, masks) {
 	const wrap = document.getElementById('fp-comember-wrap');
 	const chips = document.getElementById('fp-comember-chips');
 	if (!wrap || !chips) return;
-	const pool = buildCoMemberPool();
-	const max = getMaxCoMembers();
-	for (const m of filterState.coMembers) {
-		if (!pool.includes(m)) {
-			filterState.coMembers.delete(m);
-		}
+	if (!items) {
+		items = originalAllItems || window.allItems || [];
+		masks = computeMasks(items);
 	}
-	if (pool.length === 0 || filterState.memberCount.size === 0) {
+	if (filterState.memberCount.size === 0) {
+		wrap.classList.add('hidden');
+		chips.innerHTML = '';
 		if (filterState.coMembers.size > 0) {
 			filterState.coMembers.clear();
 			applyFilters();
 		}
+		return;
+	}
+	const pool = buildCoMemberPool(items, masks);
+	if (pool.length === 0) {
 		wrap.classList.add('hidden');
 		chips.innerHTML = '';
 		return;
 	}
+	// how many currently-matching images each co-member appears in
+	const withCount = new Map();
+	for (let i = 0; i < items.length; i++) {
+		if (masks[i] !== 0) continue;
+		for (const m of (items[i].ft || [])) withCount.set(m, (withCount.get(m) || 0) + 1);
+	}
+	const max = getMaxCoMembers();
 	wrap.classList.remove('hidden');
 	chips.innerHTML = '';
 	const atMax = filterState.coMembers.size >= max;
@@ -8642,30 +8862,30 @@ function rebuildCoMemberChips() {
 		chip.className = 'fp-comember-chip';
 		chip.textContent = getMemberDisplayName(member);
 		chip.dataset.member = member;
-		const atMax = filterState.coMembers.size >= max;
 		const isActive = filterState.coMembers.has(member);
-		const wouldEmpty = !isActive && !atMax && !coMemberWouldHaveResults(member);
+		const n = withCount.get(member) || 0;
+		const wouldEmpty = !isActive && !atMax && n === 0;
 		const isGreyed = !isActive && (atMax || wouldEmpty);
 		if (isActive) chip.classList.add('active');
+		if (isActive && n === 0) chip.classList.add('fp-empty');
 		if (isGreyed) chip.classList.add('greyed');
+		chip.title = `${n.toLocaleString()} image${n === 1 ? '' : 's'}`;
 		chip.addEventListener('click', (e) => {
 			e.stopPropagation();
 			if (filterState.coMembers.has(member)) {
 				filterState.coMembers.delete(member);
-				chip.classList.remove('active');
 				SoundFX.play('heavy_click_reverse');
-				rebuildCoMemberChips();
 				applyFilters();
 				logEvent(`filter-comember/${galleryName}/${[...filterState.coMembers].map(getMemberDisplayName).join(',') || 'none'}`);
 			} else if (atMax) {
 				showCoMemberError(chip);
+				logEvent(`filter-comember-blocked/${galleryName}/max/${getMemberDisplayName(member)}`);
 			} else if (wouldEmpty) {
 				showCoMemberErrorEmpty(chip);
+				logEvent(`filter-comember-blocked/${galleryName}/empty/${getMemberDisplayName(member)}`);
 			} else {
 				filterState.coMembers.add(member);
-				chip.classList.add('active');
 				SoundFX.play('heavy_click');
-				rebuildCoMemberChips();
 				applyFilters();
 				logEvent(`filter-comember/${galleryName}/${[...filterState.coMembers].map(getMemberDisplayName).join(',') || 'none'}`);
 			}
@@ -8702,22 +8922,6 @@ function showCoMemberError(chipEl) {
 	clearTimeout(err._hideTimer);
 	SoundFX.play('error');
 	err._hideTimer = setTimeout(() => err.classList.remove('visible'), 2500);
-}
-
-function coMemberWouldHaveResults(member) {
-	const items = originalAllItems || window.allItems;
-	const counts = filterState.memberCount;
-	return items.some(item => {
-		if (counts.size > 0) {
-			const count = (item.ft?.length || 0) + 1;
-			if (!counts.has(count)) return false;
-		}
-		for (const m of filterState.coMembers) {
-			if (!(item.ft || []).includes(m)) return false;
-		}
-		if (!(item.ft || []).includes(member)) return false;
-		return true;
-	});
 }
 
 function setupFilterNudge() {
@@ -8778,34 +8982,80 @@ function openReportModal() {
 		r.querySelector('input').checked = false;
 	});
 	commentEl.value = '';
-	commentEl.addEventListener('keydown', e => {
-		if (
-			e.key === 'Enter' &&
-			!e.shiftKey &&
-			!submitBtn.disabled
-		) {
-			e.preventDefault();
-			submitBtn.click();
-		}
-	});
-	submitBtn.disabled = true;
+	submitBtn.disabled = false;
+	syncReportSubmit();
 	overlay.style.display = 'flex';
 }
+
+// Submit stays clickable while no reason is picked (it only LOOKS disabled), so a click can
+// explain what's missing instead of feeling broken.
+function reportHasReason() {
+	return !!document.querySelector('.report-reason.checked');
+}
+
+function syncReportSubmit() {
+	const ready = reportHasReason();
+	submitBtn.classList.toggle('is-disabled', !ready);
+	submitBtn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+}
+
+function showReportReasonHint(via) {
+	const box = document.getElementById('report-reasons');
+	const req = document.getElementById('report-required');
+	const pop = document.getElementById('report-reason-popup');
+	[box, req].forEach(el => {
+		if (!el) return;
+		el.classList.remove('report-needs-reason');
+		void el.offsetWidth; // restart the shake on repeated clicks
+		el.classList.add('report-needs-reason');
+	});
+	clearTimeout(showReportReasonHint._t);
+	showReportReasonHint._t = setTimeout(() => {
+		box?.classList.remove('report-needs-reason');
+		req?.classList.remove('report-needs-reason');
+	}, 1600);
+	if (pop) {
+		const rect = submitBtn.getBoundingClientRect();
+		pop.style.left = (rect.left + rect.width / 2) + 'px';
+		pop.style.top = (rect.top - 8) + 'px';
+		pop.style.transform = 'translateX(-50%) translateY(-100%)';
+		pop.classList.add('visible');
+		clearTimeout(pop._hideTimer);
+		pop._hideTimer = setTimeout(() => pop.classList.remove('visible'), 2000);
+	}
+	SoundFX.play('error');
+	logEvent(`report-submit-noreason/${galleryName}/${lbFilename.textContent.trim()}/${via}`);
+}
+
+commentEl.addEventListener('keydown', e => {
+	if (e.key !== 'Enter' || e.shiftKey) return;
+	e.preventDefault();
+	if (!reportHasReason()) showReportReasonHint('enter');
+	else submitBtn.click();
+});
 
 function closeReportModal() {
 	overlay.style.display = 'none';
 }
 reasonEls.forEach(r => {
-	r.addEventListener('click', () => {
+	r.addEventListener('click', (e) => {
+		// toggled by hand below; without this the <label> also forwards a click to its hidden
+		// checkbox, which bubbles back here and runs (and logs) this handler a second time
+		e.preventDefault();
 		const cb = r.querySelector('input');
 		cb.checked = !cb.checked;
 		r.classList.toggle('checked', cb.checked);
-		submitBtn.disabled = !document.querySelector('.report-reason.checked');
+		syncReportSubmit();
+		if (cb.checked) document.getElementById('report-reason-popup')?.classList.remove('visible');
 		logEvent(`report-reason/${galleryName}/${cb.value}/${cb.checked ? 'on' : 'off'}`);
 	});
 });
 submitBtn.addEventListener('click', async () => {
 	if (submitting) return;
+	if (!reportHasReason()) {
+		showReportReasonHint('click');
+		return;
+	}
 	submitting = true;
 	const filename = lbFilename.textContent.trim();
 	const gm = getGroupMember();
@@ -9366,12 +9616,20 @@ window.LBPost = (() => {
 		}
 		const openIt = new URLSearchParams(m[2] || '').get('open') !== '0';
 		history.replaceState(null, '', location.pathname + location.search);
-		const items = window.allItems || [];
-		let idx = items.findIndex(it => it.filename === name);
-		if (idx < 0) {
-			const stem = s => String(s).replace(/\.[^./]+$/, '').toLowerCase();
-			const want = stem(name);
-			idx = items.findIndex(it => stem(it.filename) === want);
+		const find = (items) => {
+			let i = items.findIndex(it => it.filename === name);
+			if (i < 0) {
+				const stem = s => String(s).replace(/\.[^./]+$/, '').toLowerCase();
+				const want = stem(name);
+				i = items.findIndex(it => stem(it.filename) === want);
+			}
+			return i;
+		};
+		let items = window.allItems || [];
+		let idx = find(items);
+		if (idx < 0 && window.clearFiltersBlocking && window.clearFiltersBlocking(name)) {
+			items = window.allItems || [];
+			idx = find(items);
 		}
 		if (idx < 0) return;
 		const scroller = document.querySelector('.all');

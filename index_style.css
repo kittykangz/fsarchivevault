@@ -323,6 +323,12 @@ html.dark .button-link:hover {
 }
 
 
+.recent-gallery-box a {
+  position: relative;
+  display: block;
+  transition: transform 0.15s ease;
+}
+
 .recent-gallery-box img {
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -331,11 +337,14 @@ html.dark .button-link:hover {
   box-sizing: border-box;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
-.recent-gallery-box img:hover {
+.recent-gallery-box a:hover {
   transform: translateY(-2px);
+}
+
+.recent-gallery-box a:hover img {
   border-color: var(--gold-border);
 }
 
@@ -1382,3 +1391,42 @@ html:not(.dark) .hero-caption {
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
+
+
+/* Hover shimmer - same sweep as the gallery thumbnails. Angle / speed / delay are
+   jittered per hover by the pointerover handler in index.html. */
+.hero-cell::after,
+.recent-gallery-box a::after,
+.about-window a.otd-tile::after,
+.bday-thumb::after,
+.bh-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    var(--shim-angle, 100deg),
+    transparent 30%,
+    rgba(201, 201, 201, 0.038) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  background-repeat: no-repeat;
+}
+
+@media (hover: hover) {
+  .hero-cell:hover::after,
+  .recent-gallery-box a:hover::after,
+  .about-window a.otd-tile.is-loaded:hover::after,
+  a.bday-row:hover .bday-thumb::after,
+  a.bday-hero:hover .bh-photo::after {
+    animation: idx-shim-in 0.15s ease forwards,
+      idx-shim-sweep var(--shim-dur, 0.9s) ease-in-out var(--shim-delay, 0s) 1;
+  }
+}
+
+@keyframes idx-shim-in    { to { opacity: 1; } }
+@keyframes idx-shim-sweep { from { background-position: 120% 0; } to { background-position: -20% 0; } }

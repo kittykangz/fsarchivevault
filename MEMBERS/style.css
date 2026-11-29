@@ -799,6 +799,7 @@ h1 {
 }
 
 #lightbox #lbClose,
+#lightbox #lbBack,
 .lb-btn {
   display: flex;
   align-items: center;
@@ -820,6 +821,7 @@ h1 {
 }
 
 #lightbox #lbClose:hover,
+#lightbox #lbBack:hover,
 .lb-btn:hover {
   background-color: var(--lb-btn-bg-hover);
   border-color: var(--lb-btn-border-hover);
@@ -827,6 +829,7 @@ h1 {
 }
 
 #lightbox #lbClose:active,
+#lightbox #lbBack:active,
 .lb-btn:active {
   box-shadow: inset 0 0 0 40px var(--lb-btn-wash-active);
 }
@@ -887,6 +890,52 @@ h1 {
 
 #lightbox #lbClose:hover i {
   transform: rotate(90deg);
+}
+
+/* back to the previous image - only shown while hopping between random images */
+#lightbox #lbBack {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  z-index: 15;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease, color 0.15s, background-color 0.15s,
+    border-color 0.15s, box-shadow 0.15s;
+}
+
+#lightbox #lbBack.on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+#lightbox #lbBack i {
+  display: block;
+  line-height: 1;
+  transition: transform 0.2s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+#lightbox #lbBack:hover i {
+  transform: translateX(-2px);
+}
+
+/* assigned date in the lightbox infobar jumps the gallery to that date */
+#lbDate.lb-date-jump {
+  cursor: pointer;
+}
+
+#lbDate.lb-date-jump .item-status {
+  transition: text-shadow 0.2s ease, filter 0.2s ease;
+}
+
+#lbDate.lb-date-jump:hover .item-status {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--success) 55%, transparent);
+  filter: brightness(1.15);
 }
 
 .mag-tooltip {
@@ -1292,6 +1341,7 @@ h1 {
 }
 
 .lightbox-image-wrapper.lens-active #lbClose,
+.lightbox-image-wrapper.lens-active #lbBack,
 .lightbox-image-wrapper.lens-active #lbPrev,
 .lightbox-image-wrapper.lens-active #lbNext,
 .lightbox-image-wrapper.lens-active .lb-tools {
@@ -4073,6 +4123,17 @@ html.dark .tcw-wrap {
   color: var(--text-secondary);
 }
 
+/* faceted filters: a selected option that no longer matches anything under the other filters */
+.fp-toggle.active.fp-empty,
+.fp-comember-chip.active.fp-empty {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.fp-author-item.fp-empty {
+  opacity: 0.5;
+}
+
 .fp-toggle .fp-src-dot {
   display: inline-block;
   width: 6px;
@@ -5232,12 +5293,40 @@ html.dark .tcw-wrap {
   filter: brightness(1.1);
 }
 
-.report-btn-submit:disabled {
+.report-btn-submit:disabled,
+.report-btn-submit.is-disabled {
   color: var(--text-secondary);
   border-color: var(--border);
   background: transparent;
   cursor: not-allowed;
+  filter: none;
+}
+
+.report-btn-submit:disabled {
   pointer-events: none;
+}
+
+/* submit clicked without a reason: shake the list, outline it and the "required" tag in red */
+.report-reasons.report-needs-reason {
+  border-color: var(--error);
+  animation: report-shake 0.36s ease;
+}
+
+.report-optional.report-needs-reason {
+  color: var(--error);
+}
+
+@keyframes report-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.report-success-popup.report-error-popup {
+  color: var(--error);
+  border-color: var(--error);
 }
 
 .report-comment {

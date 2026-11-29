@@ -20,16 +20,16 @@ try {
   document.documentElement.classList.toggle('dark', theme === 'dark');
 } catch(e) {}
 </script>
-<script src="log.js?v=fdc360ab8e"></script>
-<script src="i18n.js?v=b9d0e9f3c1"></script>
-<script src="sound-fx.js?v=56246d5849"></script>
+<script src="log.js?v=a78a3a6d3d"></script>
+<script src="i18n.js?v=7df2d03590"></script>
+<script src="sound-fx.js?v=a592b97ef0"></script>
 <script src="accent-theme.js?v=6de7bee351"></script>
 <script src="typer.js?v=0c9f566b98"></script>
 <!-- <script src="scroll-fx.js?v=b1b95d12b5"></script> -->
 
 <title>Home</title>
 
-<link rel="stylesheet" href="index_style.css?v=126baf44ba" defer>
+<link rel="stylesheet" href="index_style.css?v=bc80af2409" defer>
 </head>
 <body>
 <div id="page-loader">
@@ -1097,6 +1097,22 @@ function toThumb(rel) {
   return rel.replace(/([^/]+)\/([^/]+)\//, '$1/$2/thumbs/');
 }
 
+
+// Hover shimmer jitter (ported from the gallery): every hover gets a slightly different
+// sweep angle / speed / start delay so the tiles don't all shimmer identically.
+(function setupIndexShimmer() {
+  const SEL = '.hero-cell, .recent-gallery-box a, a.otd-tile, a.bday-row, a.bday-hero';
+  const j = spread => (Math.random() * 2 - 1) * spread;
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const host = e.target.closest && e.target.closest(SEL);
+    if (!host) return;
+    if (e.relatedTarget && host.contains(e.relatedTarget)) return;
+    host.style.setProperty('--shim-angle', (100 + j(12)).toFixed(1) + 'deg');
+    host.style.setProperty('--shim-dur', (0.9 + j(0.25)).toFixed(2) + 's');
+    host.style.setProperty('--shim-delay', (Math.random() * 0.18).toFixed(2) + 's');
+  });
+})();
 
 const HERO_COUNT    = 10;
 const HERO_OVERRIDE = []; // e.g. ['WONYOUNG', 'KARINA', 'MINA']
