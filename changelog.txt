@@ -1,3 +1,35 @@
+261208 – Redesigned homepage, new similarity search page, and other improvements
+![index before](261208/before.webp)
+![index after](261208/after.webp)
+![vertical centering](261208/a2olite_portrait_focus.webp)
+![new indicator chip](261208/new_ind.gif)
+![similarity search page](261208/simil_page.webp)
+
+### Homepage
+
+* **Redesigned the stat strip and hero strip.**
+* Added an **interactive archive terminal** that types out commands showing stats about the archive.
+* **Recent uploads and the update log** no longer scroll inside their cards. They show what fits, and the full lists open in a side panel. Recent uploads are now shuffled on every visit.
+* Hero images now get face centering applied.
+* The update log is now **colour coded.**
+* Improved responsiveness on smaller screen sizes.
+* Ported glitch effects from gallery pages.
+
+### Similarity page
+
+* Added an image similarity search page.
+
+### Additional improvements
+
+* Added a chip to new images on gallery pages.
+* Converted all thumbnails to webp, reducing overall filesize by 24%.
+* Face centering can now also move images vertically.
+* Content now scrolls in its own panel inside the page, fixing the footer floating mid page on some devices.
+* Improved light mode contrast on some elements.
+* Added a keybinds modal (K). 
+* Bug fixes and other small improvements.
+
+
 261129 – Filters now adapt to each other, lightbox back button, and other small improvements and bug fixes
 ![filters before](261129/filters_before.webp)
 ![filters with XHS selected](261129/filters_after_xhs.webp)

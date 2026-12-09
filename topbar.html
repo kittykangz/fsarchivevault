@@ -25,6 +25,8 @@
   color: var(--gold);
   white-space: nowrap;
   margin-bottom: 2px;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .topbar-logo span {
@@ -119,7 +121,6 @@ html:not(.dark) .topbar-donate {
 }
 
 .topbar-auth .ti { font-size: 13px; line-height: 1; }
-.topbar-lang-toggle .ti { font-size: 14px; line-height: 1; }
 
 .topbar-auth:hover {
   color: var(--gold);
@@ -251,17 +252,71 @@ html:not(.dark) .topbar-donate {
 .st-ch.lk-outline { -webkit-text-fill-color: transparent; -webkit-text-stroke: 0.6px currentColor; opacity: 0.9; }
 .st-ch.lk-block   { background: currentColor; -webkit-text-fill-color: var(--bg); opacity: 0.85; }
 
-.topbar-lang-toggle {
+/* EN | 한 segmented switch: both options visible, one click to change */
+.lang-switch {
+  display: flex;
+  align-items: stretch;
+  height: 23px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--border-strong);
+  border-radius: 2px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.lang-switch:hover { border-color: var(--gold-border); }
+
+.lang-opt {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 23px;
+  min-width: 24px;
   padding: 0 6px;
-  box-sizing: border-box;
+  border: 0;
+  background: transparent;
   font-family: 'DM Mono', monospace;
   font-size: 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.lang-opt + .lang-opt { border-left: 0.5px solid var(--border-strong); }
+
+.lang-opt--ko {
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.lang-opt:hover { color: var(--text-primary); }
+
+.lang-opt[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--gold-bg);
+  cursor: default;
+}
+
+.lang-opt:focus-visible {
+  outline: 1px solid var(--gold-border);
+  outline-offset: -1px;
+}
+
+/* keyboard shortcuts button + modal */
+.topbar-kb-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 23px;
+  padding: 0;
+  font-size: 15px;
   color: var(--text-secondary);
   background: transparent;
   cursor: pointer;
@@ -270,28 +325,198 @@ html:not(.dark) .topbar-donate {
   transition: color 0.15s, border-color 0.15s;
 }
 
-.topbar-lang-toggle:hover {
+.topbar-kb-toggle:hover,
+.topbar-kb-toggle[aria-expanded="true"] {
   color: var(--gold);
   border-color: var(--gold-border);
 }
 
-.topbar-lang-toggle.on {
-  color: var(--gold);
-  border-color: var(--gold-border);
+/* no physical keyboard: shortcuts are irrelevant */
+@media (hover: none) and (pointer: coarse) {
+  .topbar-kb-toggle { display: none; }
 }
 
-.topbar-lang-toggle .ti-abc { font-size: 17px; }
+.kb-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease, visibility 0s;
+}
 
-.lang-ico--ko {
-  display: none;
-  font-family: 'DM Sans', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  font-size: 13px;
+.kb-modal:not(.open) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+.kb-panel {
+  position: relative;
+  width: 640px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 22px 16px;
+  background: var(--bg);
+  border: 0.5px solid var(--border-strong);
+  border-radius: 3px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+  transform: translateY(0);
+  transition: transform 0.16s ease;
+}
+
+.kb-modal:not(.open) .kb-panel { transform: translateY(-6px); }
+
+.kb-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.kb-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 9px;
   font-weight: 500;
-  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  user-select: none;
 }
 
-.topbar-lang-toggle.on .lang-ico--en { display: none; }
-.topbar-lang-toggle.on .lang-ico--ko { display: block; }
+.kb-title .ti { font-size: 13px; }
+
+.kb-title::after {
+  content: '';
+  flex: 1;
+  height: 0.5px;
+  background: var(--border);
+}
+
+.kb-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0.5px solid var(--border-strong);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.kb-close:hover { color: var(--gold); border-color: var(--gold-border); }
+
+.kb-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 28px;
+  align-items: start;
+}
+
+.kb-col { display: flex; flex-direction: column; gap: 18px; }
+
+.kb-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 0.5px solid var(--border-strong);
+  user-select: none;
+}
+
+.kb-sec-title {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.kb-where {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.kb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 0.5px dashed var(--border);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+.kb-row:last-child { border-bottom: 0; }
+
+.kb-keys {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.kb-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-primary);
+  background: var(--bg-deep);
+  border: 0.5px solid var(--border-strong);
+  border-bottom-width: 1.5px;
+  border-radius: 2px;
+}
+
+.kb-keys .kb-sep {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 0 1px;
+}
+
+.kb-foot {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--border);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .kb-cols { grid-template-columns: 1fr; }
+  .kb-col + .kb-col { margin-top: 18px; }
+}
 
 .accent-wrap {
   position: relative;
@@ -577,8 +802,7 @@ html:not(.dark) .topbar-donate {
 
 <header class="topbar">
         <div class="topbar-left">
-    <div class="topbar-logo">t<span>/ archive</span>
-    </div>
+    <a class="topbar-logo" id="topbar-logo" href="index.html" title="Home" aria-label="Home">t<span>/ archive</span></a>
 <div id="server-status">
     <i class="ti ti-server-2" id="status-db-icon"></i>
     <span id="status-dot"></span>
@@ -609,6 +833,10 @@ html:not(.dark) .topbar-donate {
 </div>
 
     <div class="topbar-right">
+      <button id="kb-toggle" class="topbar-kb-toggle" type="button" title="Keyboard shortcuts [K]"
+              aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-expanded="false" aria-controls="kb-modal">
+        <i class="ti ti-keyboard" aria-hidden="true"></i>
+      </button>
       <div id="sfx-toggle" class="topbar-sfx-toggle" title="Mute sound effects">
         <i class="ti ti-volume" id="sfx-toggle-icon" aria-hidden="true"></i>
       </div>
@@ -643,15 +871,72 @@ html:not(.dark) .topbar-donate {
           </div>
         </div>
       </div>
-      <button id="lang-toggle" class="topbar-lang-toggle" type="button" title="English / 한국어"
-               aria-label="Language: English / 한국어" aria-pressed="false" data-i18n-skip><i class="ti ti-language" aria-hidden="true"></i></button>
+      <div id="lang-switch" class="lang-switch" role="group" aria-label="Language / 언어" data-i18n-skip>
+        <button type="button" class="lang-opt" data-lang="en" lang="en" title="English" aria-label="English" aria-pressed="true">EN</button>
+        <button type="button" class="lang-opt lang-opt--ko" data-lang="ko" lang="ko" title="한국어" aria-label="한국어" aria-pressed="false">한</button>
+      </div>
       <div id="auth-entry" class="topbar-auth"><i class="ti ti-user" aria-hidden="true"></i><span class="auth-entry-text">Login</span></div>      
       <button type="button" class="topbar-donate" title="Support the archive" aria-label="Donate"><i class="ti ti-brand-paypal" aria-hidden="true"></i><span class="topbar-donate-text">Donate</span></button>
     </div>
   </header>
 
+<div id="kb-modal" class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="kb-title">
+  <div class="kb-panel" tabindex="-1">
+    <div class="kb-head">
+      <div class="kb-title" id="kb-title"><i class="ti ti-keyboard" aria-hidden="true"></i><span>Keyboard shortcuts</span></div>
+      <button type="button" class="kb-close" id="kb-close" title="Close" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div class="kb-cols">
+      <div class="kb-col">
+        <section class="kb-sec">
+          <div class="kb-sec-head"><span class="kb-sec-title">General</span><span class="kb-where">Everywhere</span></div>
+          <div class="kb-row"><span>Focus search</span><span class="kb-keys" data-i18n-skip><kbd>/</kbd></span></div>
+          <div class="kb-row"><span>Show keyboard shortcuts</span><span class="kb-keys" data-i18n-skip><kbd>K</kbd></span></div>
+          <div class="kb-row"><span>Close panel or popup</span><span class="kb-keys" data-i18n-skip><kbd>Esc</kbd></span></div>
+        </section>
+        <section class="kb-sec">
+          <div class="kb-sec-head"><span class="kb-sec-title">Search</span><span class="kb-where">While typing</span></div>
+          <div class="kb-row"><span>Move through results</span><span class="kb-keys" data-i18n-skip><kbd>↑</kbd><kbd>↓</kbd></span></div>
+          <div class="kb-row"><span>Open result</span><span class="kb-keys" data-i18n-skip><kbd>Enter</kbd></span></div>
+          <div class="kb-row"><span>Clear, then leave search</span><span class="kb-keys" data-i18n-skip><kbd>Esc</kbd></span></div>
+        </section>
+        <section class="kb-sec">
+          <div class="kb-sec-head"><span class="kb-sec-title">Members</span><span class="kb-where">Member pages</span></div>
+          <div class="kb-row"><span>Previous member in group</span><span class="kb-keys" data-i18n-skip><kbd>[</kbd></span></div>
+          <div class="kb-row"><span>Next member in group</span><span class="kb-keys" data-i18n-skip><kbd>]</kbd></span></div>
+        </section>
+      </div>
+      <div class="kb-col">
+        <section class="kb-sec">
+          <div class="kb-sec-head"><span class="kb-sec-title">Lightbox</span><span class="kb-where">Member pages</span></div>
+          <div class="kb-row"><span>Previous / next image</span><span class="kb-keys" data-i18n-skip><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="kb-row"><span>Previous / next in same post</span><span class="kb-keys" data-i18n-skip><kbd>Shift</kbd><span class="kb-sep">+</span><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="kb-row"><span>Back to previous image</span><span class="kb-keys" data-i18n-skip><kbd>Backspace</kbd></span></div>
+          <div class="kb-row"><span>Random image</span><span class="kb-keys" data-i18n-skip><kbd>R</kbd></span></div>
+          <div class="kb-row"><span>Find in gallery</span><span class="kb-keys" data-i18n-skip><kbd>G</kbd></span></div>
+          <div class="kb-row"><span>Toggle image details</span><span class="kb-keys" data-i18n-skip><kbd>I</kbd></span></div>
+          <div class="kb-row"><span>Toggle source panel</span><span class="kb-keys" data-i18n-skip><kbd>O</kbd></span></div>
+          <div class="kb-row"><span>Theatre mode</span><span class="kb-keys" data-i18n-skip><kbd>T</kbd></span></div>
+          <div class="kb-row"><span>Show face boxes</span><span class="kb-keys" data-i18n-skip><kbd>B</kbd></span></div>
+          <div class="kb-row"><span>Favorite</span><span class="kb-keys" data-i18n-skip><kbd>F</kbd></span></div>
+          <div class="kb-row"><span>Copy image link</span><span class="kb-keys" data-i18n-skip><kbd>C</kbd></span></div>
+          <div class="kb-row"><span>Report image</span><span class="kb-keys" data-i18n-skip><kbd>X</kbd></span></div>
+          <div class="kb-row"><span>Magnifier (hold)</span><span class="kb-keys" data-i18n-skip><kbd>Ctrl</kbd><span class="kb-sep">+</span><kbd>Click</kbd></span></div>
+          <div class="kb-row"><span>Close viewer</span><span class="kb-keys" data-i18n-skip><kbd>Esc</kbd></span></div>
+        </section>
+      </div>
+    </div>
+    <div class="kb-foot">Shortcuts are paused while typing in a text field.</div>
+  </div>
+</div>
+
 
 <script>
+(function () {
+    // the topbar is loaded from the site root and from MEMBERS/, so resolve home from where we are
+    const logo = document.getElementById("topbar-logo");
+    if (logo) logo.href = /\/MEMBERS\//i.test(location.pathname) ? "../index.html" : "index.html";
+})();
 document.querySelector(".topbar-donate").addEventListener("click", () => {
     if (typeof logEvent === "function") logEvent("donate/topbar");
     else new Image().src = "https://terril.duckdns.org/event/donate/topbar";
@@ -1050,18 +1335,20 @@ document.getElementById("auth-entry").addEventListener("click", () => {
 
 <script>
 (function () {
-    const btn = document.getElementById('lang-toggle');
-    if (!btn) return;
+    const wrap = document.getElementById('lang-switch');
+    if (!wrap) return;
+    const opts = Array.from(wrap.querySelectorAll('.lang-opt'));
 
     function render() {
-        const ko = window.I18n && I18n.lang === 'ko';
-        btn.classList.toggle('on', !!ko);
-        btn.setAttribute('aria-pressed', ko ? 'true' : 'false');
+        const cur = (window.I18n && I18n.lang) || 'en';
+        opts.forEach(o => o.setAttribute('aria-pressed', String(o.dataset.lang === cur)));
     }
 
-    btn.addEventListener('click', () => {
-        if (!window.I18n) return;
-        const lang = I18n.toggle();
+    wrap.addEventListener('click', e => {
+        const o = e.target.closest('.lang-opt');
+        if (!o || !window.I18n || o.dataset.lang === I18n.lang) return;
+        I18n.set(o.dataset.lang);
+        const lang = I18n.lang;
         render();
         if (window.SoundFX && typeof SoundFX.play === 'function') { try { SoundFX.play('generic_click'); } catch (e) {} }
         const path = 'lang-toggle/' + lang;
@@ -1071,6 +1358,75 @@ document.getElementById("auth-entry").addEventListener("click", () => {
 
     document.addEventListener('lang-change', render);
     render();
+})();
+</script>
+
+<script>
+(function () {
+    const btn   = document.getElementById('kb-toggle');
+    const modal = document.getElementById('kb-modal');
+    if (!btn || !modal) return;
+    // the topbar's backdrop-filter would turn it into the containing block for position:fixed
+    document.body.appendChild(modal);
+    const panel = modal.querySelector('.kb-panel');
+    let returnFocus = null;
+
+    const isTyping = t => t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable);
+    const sfx = () => { if (window.SoundFX && typeof SoundFX.play === 'function') { try { SoundFX.play('generic_click'); } catch (e) {} } };
+    const log = what => {
+        if (typeof logEvent === 'function') logEvent('kb-help/' + what);
+        else new Image().src = 'https://terril.duckdns.org/event/kb-help/' + what;
+    };
+
+    function isOpen() { return modal.classList.contains('open'); }
+
+    function setOpen(open, via) {
+        if (open === isOpen()) return;
+        if (open) {
+            returnFocus = document.activeElement;
+            modal.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            panel.focus({ preventScroll: true });
+            log('open/' + via);
+        } else {
+            modal.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            if (returnFocus && document.contains(returnFocus) && returnFocus !== document.body) {
+                try { returnFocus.focus({ preventScroll: true }); } catch (e) {}
+            }
+            returnFocus = null;
+        }
+    }
+
+    btn.addEventListener('click', () => { sfx(); setOpen(!isOpen(), 'button'); });
+    document.getElementById('kb-close').addEventListener('click', () => setOpen(false));
+    modal.addEventListener('click', e => { if (e.target === modal) setOpen(false); });
+
+    // K, matched on the physical key so it still works while Korean input is on (where it types ㅏ);
+    // ? is kept as an unlisted alias
+    const isHelpKey = e => (e.code === 'KeyK' && !e.shiftKey) || e.key === '?';
+
+    // capture on window so the open modal swallows keys before the lightbox / sidebar handlers see them
+    window.addEventListener('keydown', e => {
+        if (isOpen()) {
+            if (e.key === 'Tab') {               // keep focus inside the dialog
+                const f = Array.from(modal.querySelectorAll('button'));
+                const i = f.indexOf(document.activeElement);
+                e.preventDefault();
+                f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+                return;
+            }
+            if (e.ctrlKey || e.metaKey) return;  // let copy etc. through
+            e.stopImmediatePropagation();
+            if (e.key === 'Escape' || isHelpKey(e)) { e.preventDefault(); setOpen(false); }
+            else if (!/^(Enter| )$/.test(e.key) || document.activeElement === panel) e.preventDefault();
+            return;
+        }
+        if (!isHelpKey(e) || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setOpen(true, 'key');
+    }, true);
 })();
 </script>
 

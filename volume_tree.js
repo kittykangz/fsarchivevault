@@ -434,6 +434,25 @@ function parseChangelog(text) {
 
 var clEntries = [];
 
+function clIsGif(src) { return /\.gif($|[?#])/i.test(src); }
+
+// Thumbnails of GIFs sit on a frozen first frame (canvas) and only animate on hover;
+// the full-size viewer always plays them.
+function clFreeze(img) {
+  var btn = img.closest('.cl-thumb');
+  if (!btn || !btn.classList.contains('is-gif') || btn.querySelector('canvas')) return;
+  function snap() {
+    try {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      btn.insertBefore(c, img);
+      btn.classList.add('frozen');
+    } catch (e) {}
+  }
+  if (img.complete && img.naturalWidth) snap(); else img.addEventListener('load', snap, { once: true });
+}
+
 function renderChangelog(entries) {
   var list = document.getElementById('changelog-list');
   if (!list) return;
@@ -458,7 +477,7 @@ function renderChangelog(entries) {
       : '';
     if (e.media.length) {
       body += '<div class="cl-media">' + e.media.map(function (m, mi) {
-        return '<button type="button" class="cl-thumb" data-m="' + mi + '" aria-label="' + vtEsc(m.alt || 'Open image ' + (mi + 1)) + '">' +
+        return '<button type="button" class="cl-thumb' + (clIsGif(m.src) ? ' is-gif' : '') + '" data-m="' + mi + '" aria-label="' + vtEsc(m.alt || 'Open image ' + (mi + 1)) + '">' +
           '<img data-src="' + vtEsc(m.src) + '" alt="' + vtEsc(m.alt) + '" decoding="async"></button>';
       }).join('') + '</div>';
     }
@@ -582,7 +601,7 @@ function clViewerClose() {
   function setOpen(entry, open) {
     entry.classList.toggle('open', open);
     if (open) entry.querySelectorAll('.cl-thumb img[data-src]').forEach(function (img) {
-      img.src = img.dataset.src; img.removeAttribute('data-src');
+      img.src = img.dataset.src; img.removeAttribute('data-src'); clFreeze(img);
     });
     entry.querySelector('.cl-head').setAttribute('aria-expanded', open ? 'true' : 'false');
   }

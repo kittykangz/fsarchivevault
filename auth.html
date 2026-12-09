@@ -363,23 +363,114 @@ html.dark .auth-success {
   box-shadow: inset 0 0 0 3px rgba(var(--gold-rgb), 0.03);
 }
 
+/* tier picker: two plan cards. The shared hero frame is dropped for this one so the
+   cards don't sit box-in-box; the height still comes from the shared 96px rule so it
+   lines up with the donate panel beside it. */
 .premium-info-price {
-  font-family: 'DM Mono', monospace;
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--gold);
-  text-align: center;
+  flex-direction: row;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
-.premium-info-price span {
-  display: block;
+.premium-tier {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 100%;
+  padding: 0 8px;
+  border: 0.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: 'DM Mono', monospace;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+/* plan name on top, price below */
+.premium-tier .premium-tier-label {
+  order: -1;
   font-family: 'DM Sans', sans-serif;
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 9.5px;
+  line-height: 1;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-primary);
-  margin-top: 9px;
+  color: var(--text-secondary);
+  transition: color 0.15s;
+}
+
+.premium-tier .premium-tier-price {
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* corner ticks, same reticle motif as the modal frame; only shown when selected */
+.premium-tier::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  --tk: rgba(var(--gold-rgb), 0.75);
+  background-image:
+    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
+    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
+    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
+    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk));
+  background-position:
+    0 0, 0 0,
+    100% 0, 100% 0,
+    0 100%, 0 100%,
+    100% 100%, 100% 100%;
+  background-size:
+    6px 1px, 1px 6px,
+    6px 1px, 1px 6px,
+    6px 1px, 1px 6px,
+    6px 1px, 1px 6px;
+  background-repeat: no-repeat;
+}
+
+@media (hover: hover) {
+  .premium-tier:not(.selected):hover {
+    border-color: var(--gold-border);
+    color: var(--text-primary);
+  }
+  .premium-tier:not(.selected):hover .premium-tier-label {
+    color: var(--text-primary);
+  }
+}
+
+.premium-tier.selected {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--bg-surface);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--gold-rgb), 0.25),
+    0 0 16px rgba(var(--gold-rgb), 0.08);
+}
+
+.premium-tier.selected::before {
+  opacity: 1;
+}
+
+.premium-tier.selected .premium-tier-label {
+  color: var(--gold);
+  opacity: 0.85;
+}
+
+.premium-tier:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
 }
 
 .premium-info-body,
@@ -1860,14 +1951,20 @@ body.scroll-lock {
   <div class="premium-info-layout">
   <div class="auth-modal-content premium-info-content">
     <div class="auth-title"><i class="ti ti-crown" aria-hidden="true"></i>Premium Access</div>
-    <div class="premium-info-price">
-      $5 USD
-      <span>90 days</span>
+    <div class="premium-info-price" id="premium-tier-options" role="group" aria-label="Choose a plan">
+      <button type="button" class="premium-tier selected" data-tier="pass" aria-pressed="true">
+        <span class="premium-tier-price">$5</span>
+        <span class="premium-tier-label">90 days</span>
+      </button>
+      <button type="button" class="premium-tier" data-tier="lifetime" aria-pressed="false">
+        <span class="premium-tier-price">$20</span>
+        <span class="premium-tier-label">Lifetime</span>
+      </button>
     </div>
     <div class="premium-info-body">
       <p>Premium Access is an optional upgrade that removes the standard rate limit when viewing full-resolution images on fsarchivevault.</p>
       <ul>
-        <li>Removes the full resolution image rate limit for 90 days</li>
+        <li>Removes the full resolution image rate limit</li>
         <li>Download original files (HEIC) where available</li>
         <li>One time purchase, no subscription or automatic renewal</li>
       </ul>
@@ -2059,7 +2156,7 @@ function populateFavGrid() {
 		const parts = rel.split("/");
 		const filename = parts.pop();
 		const dir = parts.join("/");
-		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename)}`;
+		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename.replace(/[.][^.]+$/, "") + ".webp")}`;
 		const div = document.createElement("div");
 		div.className = "grid-thumb";
 		div.style.backgroundImage = `url('${thumbUrl}')`;
@@ -2128,7 +2225,7 @@ function renderFilteredGrid(list) {
 		const parts = rel.split("/");
 		const filename = parts.pop();
 		const dir = parts.join("/");
-		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename)}`;
+		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename.replace(/[.][^.]+$/, "") + ".webp")}`;
 		const div = document.createElement("div");
 		div.className = "grid-thumb";
 		div.style.backgroundImage = `url('${thumbUrl}')`;
@@ -2364,7 +2461,7 @@ function populateFavoriteStrip() {
 		const parts = rel.split("/");
 		const filename = parts.pop();
 		const dir = parts.join("/");
-		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename)}`;
+		const thumbUrl = `https://terril.duckdns.org/${enc(dir)}/thumbs/${encodeURIComponent(filename.replace(/[.][^.]+$/, "") + ".webp")}`;
 		const div = document.createElement("div");
 		div.className = "fav-thumb";
 		div.style.backgroundImage = `url('${thumbUrl}')`;
@@ -2618,8 +2715,10 @@ async function startPremiumCheckout() {
 		openLoginModal();
 		return;
 	}
+	if (typeof logEvent === "function") logEvent("premium/checkout-" + selectedPremiumTier);
 	const { status, data } = await api("create-checkout-session", "POST", {
-		site_base: getSiteBase()
+		site_base: getSiteBase(),
+		tier: selectedPremiumTier
 	});
 	if (status === 200 && data && data.url) {
 		window.location.href = data.url;
@@ -2629,6 +2728,20 @@ async function startPremiumCheckout() {
 }
 
 let premiumInfoReturnToProfile = false;
+let selectedPremiumTier = "pass";
+
+function setPremiumTier(tier) {
+	selectedPremiumTier = (tier === "lifetime") ? "lifetime" : "pass";
+	document.querySelectorAll("#premium-tier-options .premium-tier").forEach(el => {
+		const on = el.dataset.tier === selectedPremiumTier;
+		el.classList.toggle("selected", on);
+		el.setAttribute("aria-pressed", on ? "true" : "false");
+	});
+}
+
+document.querySelectorAll("#premium-tier-options .premium-tier").forEach(el => {
+	el.addEventListener("click", () => setPremiumTier(el.dataset.tier));
+});
 
 function openPremiumInfoModal(returnToProfile, allowLoggedOut) {
 	if (!isLoggedIn && !allowLoggedOut) {
@@ -2636,6 +2749,7 @@ function openPremiumInfoModal(returnToProfile, allowLoggedOut) {
 		return;
 	}
 	premiumInfoReturnToProfile = !!returnToProfile;
+	setPremiumTier("pass");
 	document.getElementById("profile-modal").classList.add("hidden");
 	document.getElementById("premium-info-modal").classList.remove("hidden");
 }
@@ -2810,7 +2924,9 @@ function renderProfilePremiumSection(premium, premiumUntil, hasRecoveryCode) {
 			updateCountdown();
 			premiumCountdownInterval = setInterval(updateCountdown, 1000);
 		} else {
-			countdown.textContent = "";
+			// No expiry = lifetime plan
+			countdown.classList.remove("is-timer");
+			countdown.textContent = "Lifetime";
 		}
 	} else {
 		row.classList.remove("is-premium");

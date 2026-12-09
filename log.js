@@ -52,6 +52,8 @@
     ['#sb', 'sidebar'],
     ['.topbar', 'topbar'],
     ['.hero-cell', 'hero'],
+    ['.st-search', 'home-search'],
+    ['.st-console', 'console'],
     ['.recent-gallery-box', 'recent-uploads'],
     ['.tree-container', 'volume-tree'],
     ['#lbFt', 'lightbox-ft'],
@@ -74,6 +76,8 @@
 
   var POS_SEL = {
     'recent-uploads': '.recent-gallery-box a',
+    'home-search': '#hs-list a.hs-row',
+    'console': '.st-console .cn-slot a.cn-mv',
     'sidebar-recent': '#sb .sb-recent__link',
     'birthdays': '#bday-list a.bday-row',
     'on-this-day': '#otd-grid a.otd-tile:not(.otd-feature)'

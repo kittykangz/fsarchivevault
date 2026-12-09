@@ -34,7 +34,9 @@
                 Called only when I18n.lang is not 'en'. Any text that contains Hangul, whether a localized
                 result or text that was Hangul to begin with (no localize needed), is typed jamo by jamo.
    exit         'erase' (default) = backspace / select-all delete. 'fade' = hold, then fade the
-                placeholder out (placeholder mode only).
+                placeholder out (placeholder mode only). 'enter' = hold, then clear at once, as if
+                Enter was pressed (calls onEnter first).
+   onEnter      function (text) called when a finished text is "entered" (exit: 'enter').
    speed        typing speed factor: 1 = normal, 0.6 = faster, 1.5 = slower.
    typoChance   chance a text gets a slip (0 = never); 1 in 5 of those get a second one.
    maxWrong     most wrong keys in one slip.  maxNotice  most correct keys typed before it is noticed.
@@ -74,6 +76,7 @@
     host: null,
     localize: null,
     exit: 'erase',
+    onEnter: null,
     speed: 1,
     typoChance: 0.4,
     maxWrong: 2,
@@ -472,6 +475,14 @@
 
     function erase() {
       if (!running) return;
+
+      if (cfg.exit === 'enter') {
+        var done = current;
+        clear();
+        if (cfg.onEnter) { try { cfg.onEnter(done); } catch (e) {} }
+        wait(nextRound, between(cfg.gap));
+        return;
+      }
 
       if (cfg.exit === 'fade' && !ghost) {
         input.classList.add('typer-fade');

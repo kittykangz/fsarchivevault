@@ -600,6 +600,13 @@ html.dark .sb-theme__sun {
   outline-offset: -1px;
 }
 
+/* result picked with the arrow keys while searching */
+.sb-member a.is-kb-active {
+  color: var(--gold);
+  outline: 1px solid var(--gold-border);
+  outline-offset: -1px;
+}
+
 .sb-member a[aria-current="page"] {
   color: var(--sb-accent);
   font-weight: 500;
@@ -655,6 +662,7 @@ html.dark .sb-theme__sun {
 <div class="sb-tools">
   <a class="sb-btn" href="/index.html" title="Home" aria-label="Home" data-recent="Home"><i class="ti ti-home" aria-hidden="true"></i></a>
   <a class="sb-btn" href="/volume_tree.html" title="Volume Tree" aria-label="Volume Tree" data-recent="Volume Tree"><i class="ti ti-chart-bar" aria-hidden="true"></i></a>
+  <a class="sb-btn" href="/lookup.html" title="Image Lookup" aria-label="Image Lookup" data-recent="Image Lookup"><i class="ti ti-camera-search" aria-hidden="true"></i></a>
   <button class="sb-btn sb-premium" type="button" data-action="premium" title="Get Premium" aria-label="Get Premium"><i class="ti ti-crown" aria-hidden="true"></i></button>
   <span class="sb-tools__gap"></span>
     <button class="sb-btn sb-theme" type="button" data-action="theme" title="Toggle dark mode" aria-label="Dark mode" aria-pressed="false">
@@ -975,6 +983,14 @@ html.dark .sb-theme__sun {
     recent = [recentKey].concat(recent.filter(function (k) { return k !== recentKey; })).slice(0, MAX_STORED);
     write('sb-recent', JSON.stringify(recent));
   }
+  // When each member page was last opened (the home console uses it for "+N since your last visit").
+  // Written after the console has read it, since the console only runs on the home page.
+  if (currentKey) {
+    var visits = {};
+    try { visits = JSON.parse(read('sb-visit-t') || '{}') || {}; } catch (e) { visits = {}; }
+    visits[currentKey] = Date.now();
+    write('sb-visit-t', JSON.stringify(visits));
+  }
 
   function renderRecent() {
     recentList.textContent = '';
@@ -1158,16 +1174,42 @@ html.dark .sb-theme__sun {
     });
 
     empty.hidden = anyGroup;
+    setActive(filtering ? 0 : -1);
+  }
+
+  // arrow-key selection through the filtered results; Enter opens the selected one
+  var activeAt = -1;
+  function results() {
+    return Array.prototype.slice.call(
+      sb.querySelectorAll('.sb-group:not([hidden]) .sb-member:not([hidden]) a'));
+  }
+  function setActive(i) {
+    var list = results();
+    var prev = sb.querySelector('.sb-member a.is-kb-active');
+    if (prev) prev.classList.remove('is-kb-active');
+    activeAt = list.length ? Math.max(-1, Math.min(i, list.length - 1)) : -1;
+    var a = list[activeAt];
+    if (!a) return;
+    a.classList.add('is-kb-active');
+    if (i !== 0) a.scrollIntoView({ block: 'nearest' });
   }
 
   input.addEventListener('input', applyFilter);
+  input.addEventListener('blur', function () { setActive(-1); });
+  input.addEventListener('focus', function () { if (input.value) setActive(0); });
 
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {
       if (input.value) { input.value = ''; applyFilter(); } else { input.blur(); }
+    } else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && input.value) {
+      var n = results().length;
+      if (!n) return;
+      ev.preventDefault();
+      var d = ev.key === 'ArrowDown' ? 1 : -1;
+      setActive(((activeAt < 0 ? (d > 0 ? -1 : 0) : activeAt) + d + n) % n);
     } else if (ev.key === 'Enter') {
-      var first = sb.querySelector('.sb-member:not([hidden]) a');
-      if (input.value && first) location.href = first.href;
+      var pick = results()[activeAt] || results()[0];
+      if (input.value && pick) location.href = pick.href;
     }
   });
 
@@ -1197,8 +1239,11 @@ html.dark .sb-theme__sun {
 
     if (ev.key === '/') {
       ev.preventDefault();
-      input.focus();
-      input.select();
+      // on the home page the main search bar takes it; elsewhere the sidebar search
+      var home = document.querySelector('.hs-input');
+      var target = home && home.getClientRects().length ? home : input;
+      target.focus();
+      target.select();
     } else if ((ev.key === '[' || ev.key === ']') && currentLink) {
       var links = Array.prototype.slice.call(
         currentLink.closest('.sb-members').querySelectorAll('.sb-member a'));

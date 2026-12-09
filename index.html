@@ -20,16 +20,17 @@ try {
   document.documentElement.classList.toggle('dark', theme === 'dark');
 } catch(e) {}
 </script>
-<script src="log.js?v=a78a3a6d3d"></script>
-<script src="i18n.js?v=7df2d03590"></script>
+<script src="log.js?v=r17a01"></script>
+<script src="i18n.js?v=r17a01"></script>
 <script src="sound-fx.js?v=a592b97ef0"></script>
 <script src="accent-theme.js?v=6de7bee351"></script>
-<script src="typer.js?v=0c9f566b98"></script>
+<script src="typer.js?v=r13a01"></script>
+<script src="glitch-fx.js?v=r14a03"></script>
 <!-- <script src="scroll-fx.js?v=b1b95d12b5"></script> -->
 
 <title>Home</title>
 
-<link rel="stylesheet" href="index_style.css?v=bc80af2409" defer>
+<link rel="stylesheet" href="index_style.css?v=r22a01" defer>
 </head>
 <body>
 <div id="page-loader">
@@ -92,8 +93,13 @@ body.loading {
 
 <div id="sidebar-container"></div>
 <div class="content-wrapper">
-<div class="hero" id="hero-strip"></div>
-<div class="stat-strip" id="stat-strip"></div>
+<section class="home-top">
+  <div class="hero-panel" id="hero-panel">
+    <h3 class="panel-head"><span>Latest update</span><span class="panel-meta" id="hero-meta"></span></h3>
+    <div class="hero" id="hero-strip"></div>
+  </div>
+  <div class="stat-strip" id="stat-strip"></div>
+</section>
 <div class="about-and-gallery">
 
 <div class="bento-left">
@@ -183,7 +189,10 @@ body.loading {
 
 <div class="update-history">
   <h3>Update Log</h3>
-  <ol class="update-list"></ol>
+  <div class="ul-latest" id="ul-latest"></div>
+  <div class="ul-older-label" id="ul-older-label" hidden>Earlier</div>
+  <ol class="ul-older" id="ul-older"></ol>
+  <button type="button" class="panel-more" id="ul-more" hidden><span class="pm-label">Full log</span><span id="ul-more-count"></span><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 </div>
 
 </div>
@@ -320,6 +329,19 @@ if (button) {
 })();
 </script>
 
+<div class="home-drawer" id="home-drawer" hidden>
+  <div class="hd-backdrop" data-close></div>
+  <aside class="hd-panel" role="dialog" aria-modal="true" aria-labelledby="hd-title">
+    <header class="hd-head">
+      <h3 id="hd-title"></h3>
+      <span class="hd-sub" id="hd-sub"></span>
+      <button type="button" class="hd-close" data-close aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </header>
+    <div class="hd-view hd-uploads" id="hd-uploads" data-view="uploads" tabindex="-1" hidden></div>
+    <ol class="hd-view update-list" id="hd-log" data-view="log" tabindex="-1" hidden></ol>
+  </aside>
+</div>
+
 <script>
   /* Discord temporarily removed from the page. Functionality preserved for easy restore.
   const discordText = document.getElementById('discordText');
@@ -336,149 +358,374 @@ if (button) {
   });
   */
 
-fetch('update_history.json', { cache: "no-cache" })
-  .then(res => res.json())
-  .then(history => {
-    const container = document.querySelector('.update-list');
-    container.innerHTML = '';
+/* ---------- Shared data ---------- */
+window.HIST_P = fetch('update_history.json', { cache: "no-cache" })
+  .then(res => res.json());
+window.HIST_P.catch(err => console.error('Failed to load update history:', err));
 
-    const totalCount = history.length;
+/* ---------- Drawer (full update log / all recent uploads) ----------
+   The page itself never scrolls inside a box any more: the bento panels show what fits,
+   and "more" opens this drawer, which is the only place with its own scroll. */
+window.HomeDrawer = (function () {
+  const root = document.getElementById('home-drawer');
+  if (!root) return null;
+  document.body.appendChild(root);              // escape any transformed ancestor
+  const panel = root.querySelector('.hd-panel');
+  const title = root.querySelector('#hd-title');
+  const sub = root.querySelector('#hd-sub');
+  const closeBtn = root.querySelector('.hd-close');
+  const views = Array.from(root.querySelectorAll('.hd-view'));
+  const builders = {};
+  let lastFocus = null, closeTimer = 0;
 
-    history.slice().reverse().forEach((update, i) => {
-      const blockNumber = totalCount - i;
-      const block = document.createElement('li');
-      block.className = 'update-block' + (i === 0 ? ' update-block-new' : '');
+  function play(name) { try { window.SoundFX && SoundFX.play(name); } catch (e) {} }
 
-      const head = document.createElement('div');
-      head.className = 'update-block-head';
-
-      const [date, ...timeParts] = update.timestamp.split(' ');
-
-      const numberEl = document.createElement('span');
-      numberEl.className = 'update-block-number';
-      numberEl.textContent = `#${blockNumber}`;
-
-      const dateEl = document.createElement('span');
-      dateEl.className = 'update-block-date';
-      dateEl.textContent = date;
-
-      const timeEl = document.createElement('span');
-      timeEl.className = 'update-block-time';
-      timeEl.textContent = timeParts.join(' ');
-
-      head.appendChild(numberEl);
-      head.appendChild(dateEl);
-      head.appendChild(timeEl);
-
-      if (update.total) {
-        const totalEl = document.createElement('span');
-        totalEl.className = 'update-block-total';
-        totalEl.textContent = `+${update.total.toLocaleString()}`;
-        head.appendChild(totalEl);
+  function open(view, opts) {
+    opts = opts || {};
+    clearTimeout(closeTimer);
+    const b = builders[view];
+    if (b && !b.built) { b.build(); b.built = true; }
+    views.forEach(v => { v.hidden = v.dataset.view !== view; });
+    title.textContent = (b && b.title) || '';
+    sub.textContent = (b && b.sub && b.sub()) || '';
+    const scroller = views.find(v => v.dataset.view === view);
+    lastFocus = document.activeElement;
+    root.hidden = false;
+    requestAnimationFrame(() => {
+      root.classList.add('is-open');
+      if (opts.target) {
+        const t = scroller.querySelector(opts.target);
+        if (t) scroller.scrollTop = t.offsetTop - scroller.offsetTop;
+      } else {
+        scroller.scrollTop = 0;
       }
-
-      block.appendChild(head);
-
-      const groupList = document.createElement('ul');
-      groupList.className = 'update-group-list';
-
-      update.groups.forEach(group => {
-        const groupItem = document.createElement('li');
-        groupItem.className = 'update-group';
-
-        const name = document.createElement('div');
-        name.className = 'update-group-name';
-        name.innerHTML = `${group.name} <span class="update-group-total">+${group.total}</span>`;
-
-        const members = document.createElement('div');
-        members.className = 'update-group-members';
-        members.textContent = group.members
-          .map(m => `${m.name} +${m.count}`)
-          .join(', ');
-
-        groupItem.appendChild(name);
-        groupItem.appendChild(members);
-        groupList.appendChild(groupItem);
-      });
-
-      block.appendChild(groupList);
-      container.appendChild(block);
+      scroller.dispatchEvent(new Event('scroll'));
+      scroller.focus({ preventScroll: true });   // arrow keys / space scroll the drawer, not the page
     });
-  })
-  .catch(err => console.error('Failed to load update history:', err));
-</script>
+    play('heavy_click');
+  }
 
-<script>
+  function close() {
+    if (root.hidden) return;
+    root.classList.remove('is-open');
+    closeTimer = setTimeout(() => { root.hidden = true; }, 260);
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    play('heavy_click_reverse');
+  }
+
+  root.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
+  // Keep the page behind still without touching its overflow (that would jump it to the top):
+  // wheel/touch only does something inside the drawer's own scroller, which never chains out.
+  const outsideScroller = e => !e.target.closest('.hd-view');
+  root.addEventListener('wheel', e => { if (outsideScroller(e)) e.preventDefault(); }, { passive: false });
+  root.addEventListener('touchmove', e => { if (outsideScroller(e)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) close(); });
+  panel.addEventListener('keydown', e => {          // keep Tab inside the drawer
+    if (e.key !== 'Tab') return;
+    const f = Array.from(panel.querySelectorAll('a[href], button:not([hidden])')).filter(x => x.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+
+  return { open, close, register(view, def) { builders[view] = def; } };
+})();
+
+/* ---------- Update log ---------- */
+/* Colour = compared with the usual, same meaning as the console movers: each row's marker and total
+   go from gold (about usual) toward green (bigger than usual) or red (smaller).
+   Group rows: this update's total for the group vs its average over the `window` updates before it.
+   Earlier rows: that update's total vs the `window` updates before that one.
+   hi / lo = the ratio where the colour is fully green / fully red. */
+const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
+
 (function () {
-  const MAX_BLUR = 1.5;          // px — blur applied to fully-inactive blocks
-  const UNBLUR_DISTANCE = 500; // px — how far below the top a block is when it starts unblurring
+  const latestEl = document.getElementById('ul-latest');
+  const olderEl = document.getElementById('ul-older');
+  const olderLabel = document.getElementById('ul-older-label');
+  const moreBtn = document.getElementById('ul-more');
+  const moreCount = document.getElementById('ul-more-count');
+  const fullList = document.getElementById('hd-log');
+  if (!latestEl || !olderEl) return;
 
-  const list = document.querySelector('.update-list');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const fmt = n => Number(n || 0).toLocaleString();
+  const splitTs = ts => { const [date, ...t] = String(ts || '').split(' '); return [date, t.join(' ')]; };
+
+  function head(update, number) {
+    const [date, time] = splitTs(update.timestamp);
+    const h = el('div', 'update-block-head');
+    h.append(el('span', 'update-block-number', '#' + number), el('span', 'update-block-date', date), el('span', 'update-block-time', time));
+    if (update.total) h.appendChild(el('span', 'update-block-total', '+' + fmt(update.total)));
+    return h;
+  }
+
+  // Full log (drawer) - same markup as before, so the sticky heads / blur still apply.
+  function buildFull(history) {
+    if (!fullList) return;
+    const total = history.length;
+    fullList.textContent = '';
+    history.slice().reverse().forEach((update, i) => {
+      const n = total - i;
+      const block = el('li', 'update-block' + (i === 0 ? ' update-block-new' : ''));
+      block.id = 'ul-b-' + n;
+      block.appendChild(head(update, n));
+      const groups = el('ul', 'update-group-list');
+      (update.groups || []).forEach(g => {
+        const gi = el('li', 'update-group');
+        const name = el('div', 'update-group-name', g.name + ' ');
+        name.appendChild(el('span', 'update-group-total', '+' + g.total));
+        gi.append(name, el('div', 'update-group-members', (g.members || []).map(m => m.name + ' +' + m.count).join(', ')));
+        groups.appendChild(gi);
+      });
+      block.appendChild(groups);
+      fullList.appendChild(block);
+    });
+  }
+
+  // Hide rows that would be cut off, in both lists (the group list only gives way on short cards).
+  function fitList(list) {
+    const rows = Array.from(list.children);
+    rows.forEach(r => { r.hidden = false; });
+    const h = list.clientHeight;
+    let shown = 0;
+    rows.forEach(r => {
+      const fits = r.offsetTop + r.offsetHeight <= h + 0.5;
+      r.hidden = !fits;
+      if (fits) shown++;
+    });
+    return shown;
+  }
+  function fitOlder() {
+    const g = latestEl.querySelector('.ul-groups');
+    if (g) fitList(g);
+    olderLabel.hidden = false;
+    olderLabel.hidden = fitList(olderEl) === 0;
+  }
+
+  window.HIST_P.then(history => {
+    if (!Array.isArray(history) || !history.length) return;
+    const total = history.length;
+    const latest = history[total - 1];
+
+    // Latest update: one row per group, then one row per earlier update. Both lists share the
+    // same three columns (label | meter | total) so every meter starts and ends at the same x.
+    const meter = pct => {
+      const bar = el('span', 'ul-bar');
+      const fill = el('i'); fill.style.width = pct.toFixed(1) + '%';
+      bar.appendChild(fill);
+      return bar;
+    };
+    // usual = mean of the `window` values before index i (missing = 0); null when there is no history
+    const usual = (i, valueAt) => {
+      const from = Math.max(0, i - UL_TONE.window);
+      if (i <= from) return null;
+      let t = 0;
+      for (let j = from; j < i; j++) t += valueAt(j) || 0;
+      return t / (i - from);
+    };
+    // sets --ul-c on the row and adds "x1.8 usual" to its tooltip
+    function tone(row, value, avg) {
+      if (avg == null || avg <= 0) return;
+      const r = (value || 0) / avg;
+      const pct = r >= 1 ? Math.min(1, (r - 1) / (UL_TONE.hi - 1)) : Math.min(1, (1 - r) / (1 - UL_TONE.lo));
+      const to = r >= 1 ? 'var(--success)' : 'var(--error)';
+      row.style.setProperty('--ul-c', 'color-mix(in oklab, var(--gold), ' + to + ' ' + Math.round(pct * 100) + '%)');
+      row.classList.add(r >= 1 ? 'ul-above' : 'ul-below');
+      const note = '×' + r.toFixed(r < 10 ? 1 : 0) + ' usual (avg ' + fmt(Math.round(avg)) + ')';
+      row.title = row.title ? row.title + '\n' + note : note;
+    }
+    const groupTotalAt = name => j => { const g = (history[j].groups || []).find(x => x.name === name); return g ? g.total : 0; };
+    const lh = head(latest, total);
+    lh.classList.add('ul-latest-head');
+    const glist = el('ul', 'ul-groups');
+    const gmax = Math.max(1, ...(latest.groups || []).map(g => g.total || 0));
+    (latest.groups || []).forEach(g => {
+      const li = el('li');
+      const b = el('button', 'ul-row ul-group');
+      b.type = 'button';
+      b.dataset.block = String(total);
+      b.title = (g.members || []).map(m => m.name + ' +' + m.count).join(', ');
+      const label = el('span', 'ul-label');
+      label.appendChild(el('span', 'ul-group-name', g.name));
+      b.append(label, meter(Math.max(2, ((g.total || 0) / gmax) * 100)), el('span', 'ul-total', '+' + fmt(g.total)));
+      tone(b, g.total, usual(total - 1, groupTotalAt(g.name)));
+      li.appendChild(b);
+      glist.appendChild(li);
+    });
+    latestEl.replaceChildren(lh, glist);
+
+    const omax = Math.max(1, ...history.map(u => u.total || 0));
+    olderEl.textContent = '';
+    for (let i = total - 2; i >= 0; i--) {
+      const u = history[i], n = i + 1;
+      const li = el('li');
+      const b = el('button', 'ul-row ul-old');
+      b.type = 'button';
+      b.dataset.block = String(n);
+      const label = el('span', 'ul-label');
+      label.append(el('span', 'ul-row-num', '#' + n), el('span', 'ul-row-date', splitTs(u.timestamp)[0]));
+      b.append(label, meter(Math.max(1.5, ((u.total || 0) / omax) * 100)), el('span', 'ul-total', u.total ? '+' + fmt(u.total) : ''));
+      tone(b, u.total, usual(i, j => history[j].total));
+      li.appendChild(b);
+      olderEl.appendChild(li);
+    }
+
+    moreCount.textContent = total + ' updates';
+    moreBtn.hidden = false;
+
+    if (window.HomeDrawer) {
+      HomeDrawer.register('log', { title: 'Update log', sub: () => total + ' updates', build: () => buildFull(history) });
+    }
+    fitOlder();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fitOlder).observe(document.querySelector('.update-history'));
+    else window.addEventListener('resize', fitOlder);
+  });
+
+  document.querySelector('.update-history').addEventListener('click', e => {
+    if (!window.HomeDrawer) return;
+    const row = e.target.closest('[data-block]');
+    if (row) HomeDrawer.open('log', { target: '#ul-b-' + row.dataset.block });
+    else if (e.target.closest('#ul-more')) HomeDrawer.open('log');
+  });
+})();
+
+/* Blur on the full log in the drawer: blocks in the upper part of the drawer are sharp,
+   and blur only ramps in toward the bottom edge. Measured against the drawer's own height,
+   so it behaves the same on small and large screens. */
+(function () {
+  const MAX_BLUR = 1.5;
+  const SHARP_UNTIL = 0.55;   // fraction of the drawer height that is always sharp
+  const FULL_BLUR_AT = 0.95;  // fraction where blur reaches MAX_BLUR
+  const list = document.getElementById('hd-log');
   if (!list) return;
 
   let blocks = [];
   let ticking = false;
 
   function collectBlocks() {
-    blocks = Array.from(list.querySelectorAll('.update-block'))
-      .map(el => ({ el, head: el.querySelector('.update-block-head') }))
-      .filter(b => b.head);
+    blocks = Array.from(list.querySelectorAll('.update-block'));
   }
 
   function updateBlur() {
     ticking = false;
-    if (!blocks.length) return;
-
-    const containerTop = list.getBoundingClientRect().top;
-    const relTops = blocks.map(b => b.head.getBoundingClientRect().top - containerTop);
-    let currentIndex = 0;
-    relTops.forEach((relTop, i) => {
-      if (relTop <= 1) currentIndex = i;
-    });
-
-    blocks.forEach((b, i) => {
-      let blur;
-      if (i === currentIndex) {
-        blur = 0;
-      } else if (i === currentIndex + 1) {
-        const progress = 1 - Math.min(Math.max(relTops[i] / UNBLUR_DISTANCE, 0), 1);
-        blur = MAX_BLUR * (1 - progress);
-      } else {
-        blur = MAX_BLUR;
-      }
-      b.el.style.setProperty('--block-blur', blur.toFixed(2) + 'px');
-      b.el.classList.toggle('update-block-current', i === currentIndex);
+    if (!blocks.length || !list.offsetParent) return;
+    const box = list.getBoundingClientRect();
+    const H = list.clientHeight || 1;
+    const lo = SHARP_UNTIL * H, hi = FULL_BLUR_AT * H;
+    blocks.forEach(b => {
+      const r = b.getBoundingClientRect();
+      const top = r.top - box.top;
+      const current = top <= 1 && r.bottom - box.top > 1;
+      let blur = 0;
+      if (!current && top > lo) blur = MAX_BLUR * Math.min(1, (top - lo) / Math.max(1, hi - lo));
+      b.style.setProperty('--block-blur', blur.toFixed(2) + 'px');
+      b.classList.toggle('update-block-current', current);
     });
   }
 
   function onScroll() {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(updateBlur);
-    }
+    if (!ticking) { ticking = true; requestAnimationFrame(updateBlur); }
   }
 
-  new MutationObserver(() => { collectBlocks(); updateBlur(); })
-    .observe(list, { childList: true });
-
+  new MutationObserver(() => { collectBlocks(); updateBlur(); }).observe(list, { childList: true });
   list.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
-
-  collectBlocks();
-  updateBlur();
 })();
 </script>
 
 <script>
+/* ---------- Recent uploads: show what fits, last tile opens the rest ---------- */
+(function () {
+  const box = document.querySelector('.recent-gallery-box');
+  if (!box) return;
+  let html = '', tiles = [], shown = -1, more = null;
+
+  function makeMore() {
+    more = document.createElement('a');
+    more.href = '#';
+    more.className = 'recent-more';
+    more.innerHTML = '<span class="recent-more-bg"></span><span class="recent-more-txt"><b></b><span>view all</span></span>';
+    more.addEventListener('click', e => { e.preventDefault(); if (window.HomeDrawer) HomeDrawer.open('uploads'); });
+    box.appendChild(more);
+  }
+
+  // Pick the column count whose tiles, stretched to fill the panel height exactly,
+  // come closest to a 4:5 portrait. Rows always fill the box, so there is no empty band.
+  const TILE_MIN_W = 84, TILE_MAX_W = 200, TARGET_W = 120, TARGET_RATIO = 1.25, RATIO_MIN = 0.95, RATIO_MAX = 1.6;
+  function layout(W, H, gap) {
+    let best = null;
+    const loCols = Math.max(1, Math.floor((W + gap) / (TILE_MAX_W + gap)));
+    const hiCols = Math.max(loCols, Math.floor((W + gap) / (TILE_MIN_W + gap)));
+    for (let cols = loCols; cols <= hiCols; cols++) {
+      const tw = (W - gap * (cols - 1)) / cols;
+      const rows = Math.max(1, Math.round((H + gap) / (tw * TARGET_RATIO + gap)));
+      const th = (H - gap * (rows - 1)) / rows;
+      const ratio = th / tw;
+      // prefer ratios in range, then closeness to 4:5
+      const score = Math.abs(Math.log(ratio / TARGET_RATIO))
+        + 0.35 * Math.abs(Math.log(tw / TARGET_W))          // gently prefer ~TARGET_W wide tiles
+        + (ratio < RATIO_MIN || ratio > RATIO_MAX ? 10 : 0);
+      if (!best || score < best.score) best = { cols, rows, th, score };
+    }
+    return best;
+  }
+
+  let lastKey = '';
+  function fit() {
+    if (!tiles.length) return;
+    const cs = getComputedStyle(box);
+    const gap = parseFloat(cs.columnGap) || 8;
+    const W = box.clientWidth;
+    const H = box.clientHeight - (parseFloat(cs.paddingTop) || 0);
+    if (!W || !H) return;
+    const L = layout(W, H, gap);
+    const key = L.cols + 'x' + L.rows + '@' + L.th.toFixed(1);
+    if (key === lastKey) return;
+    lastKey = key;
+    box.style.gridTemplateColumns = 'repeat(' + L.cols + ', minmax(0, 1fr))';
+    box.style.gridAutoRows = L.th.toFixed(2) + 'px';
+    const cap = L.cols * L.rows;
+    const n = tiles.length > cap ? cap - 1 : tiles.length;
+    if (n !== shown) {
+      const lo = Math.min(n, shown < 0 ? 0 : shown), hi = shown < 0 ? tiles.length : Math.max(n, shown);
+      for (let i = lo; i < hi; i++) tiles[i].hidden = i >= n;
+      shown = n;
+    }
+    more.hidden = n >= tiles.length;
+    if (!more.hidden) {
+      more.querySelector('b').textContent = '+' + (tiles.length - n).toLocaleString();
+      const next = tiles[n].querySelector('img');
+      more.querySelector('.recent-more-bg').style.backgroundImage = next ? 'url("' + next.getAttribute('src') + '")' : '';
+    }
+  }
+
   fetch('recent_uploads.html', { cache: "no-cache" })
-  .then(res => res.text())
-  .then(html => {
-    document.querySelector('.recent-gallery-box').innerHTML = html;
-  })
-  .catch(err => {
-    document.querySelector('.recent-gallery-box').innerText = 'Failed to load recent uploads.';
-    console.error('Error loading recent uploads:', err);
-  });
+    .then(res => res.text())
+    .then(text => {
+      html = text;
+      box.innerHTML = html;
+      // Random order on every load so the same few aren't always on screen. The drawer is
+      // built from `html`, so the full list there stays newest-first.
+      tiles = shuffle(Array.from(box.querySelectorAll('a')));
+      tiles.forEach(t => box.appendChild(t));
+      makeMore();
+      fit();                                   // same task as the insert, so hidden tiles never start loading
+      if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(box);
+      else window.addEventListener('resize', fit);
+      if (window.HomeDrawer) {
+        HomeDrawer.register('uploads', {
+          title: 'Recent uploads',
+          sub: () => tiles.length.toLocaleString() + ' images',
+          build: () => { document.getElementById('hd-uploads').innerHTML = html; }
+        });
+      }
+    })
+    .catch(err => {
+      box.innerText = 'Failed to load recent uploads.';
+      console.error('Error loading recent uploads:', err);
+    });
+})();
 </script>
 
 <script>
@@ -488,13 +735,20 @@ fetch('update_history.json', { cache: "no-cache" })
   const updates = document.querySelector('.update-history');
   if (!left || !recent || !updates) return;
 
+  // Side by side with the left column: match its height. Stacked under it (smaller screens):
+  // use --bento-stack-h from the CSS.
   function syncBentoHeights() {
-    const h = left.getBoundingClientRect().height;
+    const lr = left.getBoundingClientRect(), rr = recent.getBoundingClientRect();
+    let h = lr.height;
+    if (Math.abs(lr.top - rr.top) > 2) {
+      h = parseFloat(getComputedStyle(recent.parentElement).getPropertyValue('--bento-stack-h')) || 520;
+    }
     if (h > 0) {
       recent.style.height = h + 'px';
       updates.style.height = h + 'px';
     }
   }
+  window.addEventListener('resize', syncBentoHeights);
 
   if ('ResizeObserver' in window) {
     new ResizeObserver(syncBentoHeights).observe(left);
@@ -637,6 +891,8 @@ fetch('update_history.json', { cache: "no-cache" })
     return a;
   }
 
+  let shareBdays;
+  window.BDAY_P = new Promise(r => { shareBdays = r; });
   async function loadBirthdays() {
     const res = await fetch(INFO_URL, { cache: 'no-cache' });
     if (!res.ok) throw new Error('info.json ' + res.status);
@@ -654,6 +910,7 @@ fetch('update_history.json', { cache: "no-cache" })
       people.push({ group, member: parts.slice(1).join('_').toUpperCase(), m, d,
         until: Math.round((next - todayMs) / 864e5), ago: Math.round((todayMs - prev) / 864e5) });
     }
+    shareBdays(people);
     if (!people.length) return;
 
     const byDay = (a, b) => a.until - b.until || a.group.localeCompare(b.group) || a.member.localeCompare(b.member);
@@ -778,7 +1035,7 @@ fetch('update_history.json', { cache: "no-cache" })
     img.decoding = 'async';
     img.onload = () => a.classList.add('is-loaded');
     img.onerror = () => { img.remove(); a.classList.add('is-loaded'); };
-    img.dataset.src = IMG_ORIGIN + '/' + encodeURIComponent(e.g) + '/' + encodeURIComponent(e.m) + '/thumbs/' + encodeURIComponent(e.f);
+    img.dataset.src = IMG_ORIGIN + '/' + encodeURIComponent(e.g) + '/' + encodeURIComponent(e.m) + '/thumbs/' + encodeURIComponent(e.f.replace(/[.][^.]+$/, '') + '.webp');
     a.appendChild(img);
 
     if (OTD_SHOW_NAMES && !featured) {
@@ -914,11 +1171,23 @@ fetch('update_history.json', { cache: "no-cache" })
     }
 
     function highlight(year) {
+      // with a year picked, the grid only holds that year: hovering another bar has nothing to light
+      if (filterYear) year = null;
       grid.classList.toggle('has-hl', !!year);
       grid.querySelectorAll('.otd-tile').forEach(t => t.classList.toggle('is-hl', !!year && t.dataset.year === year));
     }
-    yearsEl.addEventListener('mouseover', e => { const b = e.target.closest('.otd-yb'); highlight(b ? b.dataset.year : null); });
-    yearsEl.addEventListener('mouseleave', () => highlight(null));
+    // Moving across the gaps between bars keeps the last year lit; only leaving the row clears it,
+    // after a short pause so sliding off and back on doesn't flash every tile.
+    let hlYear = null, hlClear = 0;
+    yearsEl.addEventListener('mouseover', e => {
+      const b = e.target.closest('.otd-yb'); if (!b) return;
+      clearTimeout(hlClear);
+      if (b.dataset.year !== hlYear) { hlYear = b.dataset.year; highlight(hlYear); }
+    });
+    yearsEl.addEventListener('mouseleave', () => {
+      clearTimeout(hlClear);
+      hlClear = setTimeout(() => { hlYear = null; highlight(null); }, 120);
+    });
 
     async function go(target) {
       md = target; filterYear = null; shuffles = 0;
@@ -953,32 +1222,11 @@ fetch('update_history.json', { cache: "no-cache" })
     warmNeighbours();
   }
 
-  loadBirthdays().catch(err => console.error('Birthdays failed:', err));
+  loadBirthdays().catch(err => { shareBdays([]); console.error('Birthdays failed:', err); });
   loadOnThisDay().catch(err => console.error('On this day failed:', err));
 })();
 </script>
 
-<script>
-(function () {
-  const boxes = document.querySelectorAll('.recent-gallery-box, .update-list');
-  const root = () => document.scrollingElement || document.documentElement;
-  const pageCanScrollDown = () => root().scrollTop + window.innerHeight < root().scrollHeight - 2;
-  boxes.forEach(box => {
-    box.addEventListener('wheel', e => {
-      if (e.ctrlKey || e.shiftKey || e.deltaY <= 0) return;
-      if (box.scrollTop > 0 || !pageCanScrollDown()) return;
-      e.preventDefault();
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-      window.scrollBy(0, e.deltaY * unit);
-    }, { passive: false });
-  });
-})();
-</script>
-
-<!-- <script>
-  ScrollFX.init('.update-list', { ease: 0.1, wheelMultiplier: 0.7 });
-  ScrollFX.init('.recent-gallery-box', { ease: 0.1, wheelMultiplier: 0.85 });
-</script> -->
 
 </div>
 </div>
@@ -1036,34 +1284,1182 @@ function relativeTime(date) {
   return 'just now';
 }
 
+/* ---------- Home search: big "find a member" box in the stat strip ----------
+   Same matching as the sidebar filter (English, Hangul, half-typed jamo, initials), same
+   typing-engine placeholder, but shows a short result list and jumps to a member page. */
+// Theme toggle: flag the switch for two frames so colour transitions don't lag behind the page.
+(function () {
+  const root = document.documentElement;
+  let dark = root.classList.contains('dark');
+  new MutationObserver(() => {
+    const now = root.classList.contains('dark');
+    if (now === dark) return;
+    dark = now;
+    root.classList.add('theme-switching');
+    let done = false;
+    const end = () => { if (!done) { done = true; root.classList.remove('theme-switching'); } };
+    requestAnimationFrame(() => requestAnimationFrame(end));
+    setTimeout(end, 100);   // background tabs may hold animation frames back
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
+})();
+
+function buildHomeSearch() {
+  const MAX_ROWS = 8;
+  const GROUP_LABEL = { A2OLITE: 'A2O LITE' };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const I = window.I18n || null;
+  const jm = s => (I ? I.jamo(s) : s);
+  const cho = s => (I ? I.choseong(s) : s);
+  const koOf = en => (I ? I.ko(en) : '');
+  const INITIALS = /^[ㄱ-ㅎ]+$/;
+
+  const item = el('div', 'st-item st-search');
+  item.appendChild(el('div', 'st-label', 'find a member'));
+  const box = el('label', 'hs');
+  box.appendChild(el('span', 'hs-prompt', '>'));
+  const field = el('span', 'hs-field');
+  const input = el('input', 'hs-input');
+  input.type = 'search';
+  input.placeholder = 'search';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', 'Search groups and members');
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', 'hs-list');
+  const ghost = el('span', 'hs-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.setAttribute('data-i18n-skip', '');
+  ghost.appendChild(el('span', 'hs-ghost-text'));
+  field.append(input, ghost);
+  box.appendChild(field);
+  const enterKey = el('span', 'hs-key');
+  enterKey.innerHTML = '<i class="ti ti-corner-down-left" aria-hidden="true"></i>';
+  box.appendChild(enterKey);
+  item.appendChild(box);
+  const list = el('ul', 'hs-list');
+  list.id = 'hs-list';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
+  item.appendChild(list);
+
+  let people = [], counts = null, active = -1, rows = [], found = [];
+  const FLAG_URL = cc => 'https://terril.duckdns.org/ASSETS/FLAGS/' + cc.toLowerCase() + '.svg';
+  const infoKey = (g, m) => (g.replace(/\s+/g, '') + '_' + m).toLowerCase();
+
+  /* Log events (log.js). All carry the page automatically:
+     hs-focus                      first focus on this page load
+     hs-search/<q>/<dest>/<how>/<pos>/<n>   picked a result (how = enter|click), n = matches
+     hs-search-miss/<q>            query that found nothing (after typing pauses)
+     hs-clear/<q>                  Escape cleared a query
+     hs-abandon/<q>/<n>            left the box with a query and picked nothing
+     Clicks also send go/<dest>/home-search/<pos> via log.js. */
+  const lg = (...a) => { if (window.Log) Log.send(Log.ui(...a)); };
+  let focusedOnce = false, picked = false, missTimer = 0, lastMiss = '', lastAbandon = '';
+  function logPick(r, how) {
+    picked = true;
+    const k = rows.indexOf(r);
+    lg('hs-search', input.value.trim(), (found[k] ? found[k].g + '_' + found[k].m : ''), how, k + 1, found.length);
+  }
+
+  Promise.all([
+    fetch('roster.json', { cache: 'no-cache' }).then(r => r.json()),
+    fetch('MEMBERS/info.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+  ]).then(([roster, info]) => {
+    people = (roster || []).filter(p => p && p.group && p.member).map(p => {
+      const g = p.group, m = p.member, gKo = koOf(GROUP_LABEL[g] || g), mKo = koOf(m);
+      const inf = (info && info[infoKey(g, m)]) || {};
+      const full = String(inf.full_name || '').trim();
+      // "country": "KR" or "countries": ["JP", "US"]
+      const flags = [].concat(inf.countries || [], inf.country || [])
+        .flatMap(c => String(c).split(/[\s,\/]+/)).filter(c => /^[a-z]{2}$/i.test(c))
+        .filter((c, i, a) => a.indexOf(c) === i);
+      return {
+        g, m, ko: mKo, gKo, full, flags, href: 'MEMBERS/' + encodeURIComponent(g + '_' + m) + '.html',
+        gHay: (g + ' ' + (GROUP_LABEL[g] || '') + ' ' + jm(gKo)).toLowerCase(), gIni: cho(gKo),
+        // the full name is searchable too ("minatozaki", "정시영")
+        mHay: (m + ' ' + jm(mKo) + ' ' + jm(full)).toLowerCase(), mIni: cho(mKo)
+      };
+    });
+    if (window.Typer) {
+      const names = [];
+      const seen = new Set();
+      people.forEach(p => {
+        if (!seen.has(p.g)) { seen.add(p.g); names.push(GROUP_LABEL[p.g] || p.g); }
+        names.push(p.m);
+      });
+      Typer.attach(input, {
+        source: names,
+        queueKey: 'home-ph-queue',
+        when: 'always',
+        ghost: ghost.querySelector('.hs-ghost-text'),
+        host: box,
+        localize: name => (I ? I.ko(name) : '')
+      });
+    }
+  }).catch(err => console.error('Home search roster failed:', err));
+
+  function loadCounts() {
+    if (counts) return;
+    counts = {};
+    fetch('member_counts_last.json', { cache: 'no-cache' }).then(r => r.json()).then(c => { counts = c || {}; render(); }).catch(() => {});
+  }
+
+  function search(raw) {
+    if (raw.normalize) raw = raw.normalize('NFC');
+    const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    const hit = (t, hay, ini) => hay.indexOf(jm(t)) !== -1 || (INITIALS.test(t) && ini.indexOf(t) !== -1);
+    const out = [];
+    people.forEach(p => {
+      const all = p.gHay + ' ' + p.mHay, ini = p.gIni + ' ' + p.mIni;
+      if (!tokens.every(t => hit(t, all, ini))) return;
+      // rank: member name starts with the query, then member name contains it, then group-only hits
+      const q = jm(tokens[0]);
+      const score = p.mHay.indexOf(q) === 0 ? 0 : p.mHay.indexOf(q) !== -1 ? 1 : 2;
+      out.push({ p, score });
+    });
+    out.sort((a, b) => a.score - b.score || a.p.g.localeCompare(b.p.g) || a.p.m.localeCompare(b.p.m));
+    return out.map(x => x.p);
+  }
+
+  // Wrap what the query matched in <mark>. Plain substring per token (case-insensitive); Hangul
+  // tokens match the Korean names directly, so "시" lights up in "시리".
+  function hl(text, cls) {
+    const span = el('span', cls);
+    const toks = input.value.normalize ? input.value.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
+                                       : input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const low = text.toLowerCase(), on = new Array(text.length).fill(false);
+    toks.forEach(t => { let i = low.indexOf(t); while (t && i !== -1) { for (let j = i; j < i + t.length; j++) on[j] = true; i = low.indexOf(t, i + t.length); } });
+    let i = 0;
+    while (i < text.length) {
+      let j = i; while (j < text.length && on[j] === on[i]) j++;
+      span.appendChild(on[i] ? el('mark', 'hs-hit', text.slice(i, j)) : document.createTextNode(text.slice(i, j)));
+      i = j;
+    }
+    return span;
+  }
+
+  function setActive(i) {
+    active = i;
+    rows.forEach((r, k) => r.classList.toggle('is-active', k === i));
+    if (rows[i]) input.setAttribute('aria-activedescendant', rows[i].id);
+    else input.removeAttribute('aria-activedescendant');
+  }
+
+  function render() {
+    found = search(input.value);
+    picked = false;
+    clearTimeout(missTimer);
+    const q = input.value.trim();
+    if (q && !found.length && people.length) missTimer = setTimeout(() => {
+      if (input.value.trim() === q && q !== lastMiss) { lastMiss = q; lg('hs-search-miss', q); }
+    }, 900);
+    list.textContent = '';
+    rows = [];
+    if (!input.value.trim()) { close(); return; }
+    if (!found.length) {
+      list.appendChild(el('li', 'hs-empty', 'No matches'));
+    } else {
+      found.slice(0, MAX_ROWS).forEach((p, k) => {
+        const li = el('li');
+        const a = el('a', 'hs-row');
+        a.href = p.href;
+        a.id = 'hs-opt-' + k;
+        a.setAttribute('role', 'option');
+        // Like the gallery page header: stage name + Korean name, full name under it;
+        // flag, group and image count on the right.
+        const id = el('span', 'hs-id');
+        const top = el('span', 'hs-top');
+        top.appendChild(hl(p.m, 'hs-name'));
+        if (p.ko && p.ko !== p.m) top.appendChild(hl(p.ko, 'hs-ko'));
+        id.appendChild(top);
+        // second line: full name, then the flags (like the gallery header)
+        const sub = el('span', 'hs-sub');
+        if (p.full) sub.appendChild(hl(p.full, 'hs-full'));
+        p.flags.forEach(cc => {
+          const f = el('img', 'hs-flag');
+          f.src = FLAG_URL(cc); f.alt = cc.toUpperCase() + ' flag'; f.loading = 'lazy';
+          f.onerror = () => f.remove();
+          sub.appendChild(f);
+        });
+        if (sub.childNodes.length) id.appendChild(sub);
+        [top, sub].forEach(x => x.setAttribute('data-i18n-skip', ''));
+        const meta = el('span', 'hs-meta');
+        // group: English name with the Korean next to it, like the member name
+        const gl = el('span', 'hs-gline');
+        const gEn = GROUP_LABEL[p.g] || p.g;
+        gl.appendChild(hl(gEn, 'hs-group'));
+        if (p.gKo && p.gKo !== gEn) gl.appendChild(hl(p.gKo, 'hs-gko'));
+        gl.setAttribute('data-i18n-skip', '');
+        meta.appendChild(gl);
+        const n = counts && counts[p.g + '/' + p.m];
+        if (typeof n === 'number') {
+          const c = el('span', 'hs-count');
+          c.append(el('b', null, n.toLocaleString()), el('span', null, 'images'));
+          meta.appendChild(c);
+        }
+        a.append(id, meta);
+        a.addEventListener('mousemove', () => setActive(k));
+        a.addEventListener('click', () => logPick(a, 'click'));
+        li.appendChild(a);
+        list.appendChild(li);
+        rows.push(a);
+      });
+      if (found.length > MAX_ROWS) list.appendChild(el('li', 'hs-more', '+' + (found.length - MAX_ROWS) + ' more'));
+    }
+    list.hidden = false;
+    item.classList.add('is-open');
+    input.setAttribute('aria-expanded', 'true');
+    setActive(rows.length ? 0 : -1);
+  }
+
+  function close() {
+    list.hidden = true;
+    item.classList.remove('is-open');
+    input.setAttribute('aria-expanded', 'false');
+    setActive(-1);
+  }
+
+  input.addEventListener('focus', () => {
+    if (!focusedOnce) { focusedOnce = true; lg('hs-focus'); }
+    loadCounts(); if (input.value.trim()) render();
+  });
+  input.addEventListener('blur', () => {
+    const q = input.value.trim();
+    // a click on a result blurs first, so wait a beat to see if it was a pick
+    setTimeout(() => {
+      if (q && !picked && found.length && q !== lastAbandon) { lastAbandon = q; lg('hs-abandon', q, found.length); }
+    }, 250);
+  });
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setActive((active + 1) % rows.length); }
+    else if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setActive((active - 1 + rows.length) % rows.length); }
+    else if (e.key === 'Enter') {
+      const r = rows[active] || rows[0];
+      if (r) {
+        e.preventDefault();
+        logPick(r, 'enter');
+        const k = rows.indexOf(r), p = found[k];
+        if (window.Log && p) {                    // a scripted navigation never reaches log.js's link handler
+          const dest = p.g + '_' + p.m;
+          Log.send('go/' + encodeURIComponent(dest) + '/home-search/' + (k + 1));
+          Log.setNav(dest, 'home-search', String(k + 1));
+        }
+        location.href = r.href;
+      }
+    } else if (e.key === 'Escape') {
+      if (input.value) { lg('hs-clear', input.value.trim()); picked = true; input.value = ''; close(); } else input.blur();
+    }
+  });
+  document.addEventListener('pointerdown', e => { if (!item.contains(e.target)) close(); });
+
+  return item;
+}
+
+/* ===== Console: movers ticker + typed commands =================================================
+   Top row: a ticker of members whose latest update was far above (or below) their usual.
+   Below: a prompt where Typer types a command; "Enter" prints its output on the line above.
+   Every output is built from real data at the moment it is typed, so nothing goes stale.
+   To add a command: push { cmd, out } in CN_COMMANDS below. `out` returns an array of parts
+   ([text, class]) or null to skip it this round. Classes: 'v' value, 'n' name, 'd' dim, 'up', 'dn'.
+   Plain-text parts go through i18n, so add new words to i18n.js DICT. */
+const CN_MOVERS = {
+  window: 10,          // "usual" = average of this many updates before the latest
+  minCount: 40,        // a riser needs at least this many images in the latest update
+  minRatio: 1.25,      // ...and at least this times their usual
+  up: 10,               // risers shown
+  downBase: 150,       // a faller must usually get at least this many
+  downRatio: 0.55,     // ...and this time got under this share of it
+  down: 5,             // fallers shown
+  spark: 12,           // updates drawn in each sparkline
+  swapMs: 5000,        // one slot swaps this often (the slots take turns, left to right)
+  showCount: false     // also show "+890" in each mover (wider, so fewer fit; it's in the tooltip either way)
+};
+/* Stat strip glitches (glitch-fx.js). Same effects as the member page header:
+   startup  = every character decodes in, the image count rolls in digit by digit
+   burst    = every so often a few characters flicker
+   digit    = every so often one digit of the image count rerolls
+   swap     = the movers line when it changes
+   Timings are [min, max] ms. Any option of GlitchFX.defaults can be overridden here. */
+const STRIP_CHART = false;   // the images-per-update chart at the end of the strip
+const STRIP_FX = {
+  startup: { lock: [250, 1200] },
+  roll:    { first: 500, per: 90 },
+  burst:   { first: [3000, 5000], every: [5000, 14000], count: [2, 6] },
+  digit:   { first: [3000, 5000], every: [5000, 20000] },
+  // The movers line. Its looks are tinted with the mover's own colour (green up / red down) in
+  // index_style.css (.cn-bar .gfx-ch), and the lock-in glow uses the same colour.
+  swap: {
+    lock: [350, 1300],          // each character locks somewhere in here (longer = longer transition)
+    step: [140, 260],           // ms each glyph stays before the next one (longer = slower flicker)
+    flash: 450,
+    glow: 'var(--cn-c)',
+    looks: {                    // weights; leave a look out to never use it
+      early: { off: 2, ghost: 3, outline: 3, dim: 3 },
+      mid:   { ghost: 1, outline: 3, dim: 4, bright: 2 },
+      late:  { dim: 2, bright: 4, block: 1 }
+    }
+  }
+};
+// What gets the character effects (text-only elements; the image count digits are separate).
+const STRIP_FX_TARGETS = '.st-label, .st-when, .st-sub > span, .st-cadence, .st-readout span, .st-legend span, ' +
+  '.cn-mv span, .cn-res > span';
+
+const CN_TYPER = { speed: 0.9, hold: [900, 1500], gap: [2600, 4200], startDelay: [700, 1100] };
+
+function buildConsole(s, hist, cadence) {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const fmt = n => Number(n || 0).toLocaleString();
+  const GROUP_LABEL = { A2OLITE: 'A2O LITE' };
+  const pageOf = key => 'MEMBERS/' + encodeURIComponent(key.replace('/', '_')) + '.html';
+  const lg = (...a) => { if (window.Log) Log.send(Log.ui(...a)); };
+
+  const item = el('div', 'st-item st-console');
+  const bar = el('div', 'cn-bar');           // movers: one at a time
+  item.appendChild(bar);
+
+  const box = el('div', 'cn-box');
+  const out = el('div', 'cn-out');
+  const line = el('div', 'cn-line');
+  line.appendChild(el('span', 'cn-prompt', '>'));
+  const field = el('span', 'cn-field');
+  const input = el('input', 'cn-input');
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', 'Archive console: type a command');
+  const ghost = el('span', 'cn-cmd');                  // what the auto-typer types
+  ghost.setAttribute('data-i18n-skip', '');
+  const user = el('span', 'cn-user');                  // what the visitor types (live mode)
+  user.setAttribute('data-i18n-skip', '');
+  const caret = el('span', 'cn-caret');
+  const hint = el('span', 'cn-hint', 'type a command');
+  field.append(input, ghost, user, caret, hint);
+  line.appendChild(field);
+  const sugg = el('div', 'cn-out cn-sugg');            // matching commands, in place of the history
+  sugg.hidden = true;
+  box.append(out, sugg, line);
+  item.appendChild(box);
+
+  /* ---- per-member series across every update ---- */
+  const parseTs = t => {
+    const m = /^(\d{2})(\d{2})(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(String(t || ''));
+    if (!m) return NaN;
+    let h = +m[4];
+    if (m[7]) { const pm = /pm/i.test(m[7]); if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; }
+    return new Date(2000 + +m[1], +m[2] - 1, +m[3], h, +m[5], +(m[6] || 0)).getTime();
+  };
+  const N = hist.length;
+  const series = {};
+  hist.forEach((u, i) => (u.groups || []).forEach(g => (g.members || []).forEach(m => {
+    const k = g.name + '/' + m.name;
+    (series[k] = series[k] || new Array(N).fill(0))[i] = m.count || 0;
+  })));
+  const nameOf = k => k.split('/')[1];
+  const groupOf = k => { const g = k.split('/')[0]; return GROUP_LABEL[g] || g; };
+
+  /* ---- movers ---- */
+  function movers() {
+    const M = CN_MOVERS, rows = [];
+    if (N < 3) return rows;
+    Object.keys(series).forEach(k => {
+      const v = series[k], latest = v[N - 1];
+      const prev = v.slice(Math.max(0, N - 1 - M.window), N - 1);
+      const active = prev.filter(x => x > 0).length;
+      if (active < Math.min(3, prev.length)) return;          // too new to have a "usual"
+      const base = prev.reduce((a, b) => a + b, 0) / prev.length;
+      if (base <= 0) return;
+      rows.push({ k, latest, base, ratio: latest / base, spark: v.slice(-M.spark) });
+    });
+    const up = rows.filter(r => r.latest >= M.minCount && r.ratio >= M.minRatio)
+      .sort((a, b) => b.ratio - a.ratio).slice(0, M.up);
+    const dn = rows.filter(r => r.base >= M.downBase && r.ratio <= M.downRatio)
+      .sort((a, b) => a.ratio - b.ratio).slice(0, M.down);
+    return up.map(r => Object.assign(r, { dir: 'up' })).concat(dn.map(r => Object.assign(r, { dir: 'dn' })));
+  }
+  function spark(vals) {
+    const w = 26, h = 9, max = Math.max(1, ...vals);
+    const pts = vals.map((v, i) => (i * w / Math.max(1, vals.length - 1)).toFixed(1) + ',' + (h - (v / max) * h).toFixed(1));
+    return `<svg class="cn-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">` +
+      `<polyline points="${pts.join(' ')}"/></svg>`;
+  }
+  function moverEl(r) {
+    const a = el('a', 'cn-mv cn-' + r.dir);
+    a.href = pageOf(r.k);
+    a.title = `${nameOf(r.k)} (${groupOf(r.k)}) · +${fmt(r.latest)} vs ~${fmt(Math.round(r.base))}`;
+    a.appendChild(el('span', 'cn-mv-name', nameOf(r.k)));
+    a.insertAdjacentHTML('beforeend', spark(r.spark));
+    const pct = Math.round((r.ratio - 1) * 100);
+    if (CN_MOVERS.showCount) a.appendChild(el('span', 'cn-mv-n', '+' + fmt(r.latest)));
+    a.appendChild(el('span', 'cn-mv-pct', (r.dir === 'up' ? '▲' : '▼') + Math.abs(pct) + '%'));
+    return a;
+  }
+  const mv = movers();
+  if (mv.length) {
+    // As many movers as fit side by side. Every CN_MOVERS.swapMs one slot (left to right, in turn)
+    // swaps to the next mover not on screen; hovering holds them. If all fit, nothing swaps.
+    const slotsEl = el('div', 'cn-slots');
+    bar.appendChild(slotsEl);
+    let k = 0, shown = [], waiting = [], turn = 0, held = false, slotW = 0;
+    function measure() {
+      const probe = el('div', 'cn-probe');
+      mv.forEach(r => probe.appendChild(moverEl(r)));
+      bar.appendChild(probe);
+      // size slots for a typical mover (75th percentile); the odd long name gets an ellipsis
+      const ws = Array.from(probe.children, c => c.getBoundingClientRect().width).sort((a, b) => a - b);
+      slotW = ws[Math.min(ws.length - 1, Math.floor(ws.length * 0.75))];
+      probe.remove();
+    }
+    function fill(slot, r) { slot.textContent = ''; const a = moverEl(r); slot.appendChild(a); return a; }
+    function fit() {
+      const W = slotsEl.clientWidth;
+      if (!W) return;
+      if (!slotW) measure();
+      const GAP = 21;                         // padding + divider between slots (see .cn-slot)
+      const n = Math.max(1, Math.min(mv.length, Math.floor((W + GAP) / (slotW + GAP))));
+      if (n === k) return;
+      k = n;
+      shown = mv.slice(0, k);
+      waiting = mv.slice(k);
+      turn = 0;
+      slotsEl.textContent = '';
+      shown.forEach(r => { const slot = el('div', 'cn-slot'); fill(slot, r); slotsEl.appendChild(slot); });
+    }
+    requestAnimationFrame(fit);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(slotsEl);
+    setInterval(() => {
+      if (held || document.hidden || !waiting.length || !k) return;
+      const i = turn++ % k;
+      const next = waiting.shift();
+      waiting.push(shown[i]);
+      shown[i] = next;
+      const a = fill(slotsEl.children[i], next);
+      if (window.GlitchFX) GlitchFX.decode(a.querySelectorAll('.cn-mv-name, .cn-mv-n, .cn-mv-pct'), STRIP_FX.swap);
+    }, CN_MOVERS.swapMs);
+    bar.addEventListener('pointerenter', () => { held = true; });
+    bar.addEventListener('pointerleave', () => { held = false; });
+  } else {
+    bar.hidden = true;
+  }
+
+  /* ---- data the commands read ---- */
+  const lateJSON = url => fetch(url, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const data = { uniq: null, unassigned: null, activity: null, bdays: null, counts: null };
+  lateJSON('member_counts_last.json').then(d => { data.counts = d; });
+  lateJSON('unique_images.json').then(d => { data.uniq = d; });
+  lateJSON('unassigned_count.json').then(d => { data.unassigned = d; });
+  lateJSON('member_activity.json').then(d => { data.activity = d; });
+  if (window.BDAY_P) window.BDAY_P.then(p => { data.bdays = p || []; });
+
+  function firstMonth(g, m) {
+    const a = data.activity; if (!a || !a.members || !a.members[g]) return null;
+    const v = a.members[g][m]; if (!Array.isArray(v)) return null;
+    const i = v.findIndex(x => x > 0);
+    return i < 0 ? null : String(a.dates[i] || '').slice(0, 7);
+  }
+  function sinceVisit() {
+    let visits = {}, recent = [];
+    try { visits = JSON.parse(localStorage.getItem('sb-visit-t') || '{}') || {}; } catch (e) {}
+    try { recent = JSON.parse(localStorage.getItem('sb-recent') || '[]') || []; } catch (e) {}
+    const keys = recent.filter(k => visits[k] && series[k]);
+    if (!keys.length) return null;
+    const times = hist.map(u => parseTs(u.timestamp));
+    for (const k of keys) {
+      let n = 0;
+      times.forEach((t, i) => { if (t > visits[k]) n += series[k][i]; });
+      if (n > 0) return { k, n };
+    }
+    return { k: null, n: 0 };
+  }
+
+  /* ---- commands ----
+     Each: { cmd, out, pick?, id? }
+       cmd   string, array of strings (one picked at random) or function (arg) -> either
+       pick  optional () -> arg (e.g. a random member), passed to cmd and out
+       out   (arg) -> array of parts, or an array of such arrays (one picked at random),
+             or null to skip this round. Parts: [text, class] - 'v' value, 'n' name, 'd' dim,
+             'up' green, 'dn' red; plain text goes through i18n, so add new words to i18n.js. */
+  const latest = hist[N - 1] || {};
+  const prev = hist[N - 2] || null;
+  const any = a => a[Math.floor(Math.random() * a.length)];
+  const lower = k => nameOf(k).toLowerCase();
+  const daysTxt = n => n + (n === 1 ? ' day' : ' days');
+  const ymdOf = t => String(t || '').split(' ')[0];
+  const SPARK = '▁▂▃▄▅▆▇█';
+  const sparkText = v => { const m = Math.max(1, ...v); return v.map(x => SPARK[Math.min(7, Math.round(x / m * 7))]).join(''); };
+  const isMember = k => k.indexOf('/') > 0;
+  const counts = () => {                     // member totals only (the file also has a few meta keys)
+    const out = {};
+    Object.entries(data.counts || {}).forEach(([k, v]) => { if (isMember(k) && typeof v === 'number') out[k] = v; });
+    return out;
+  };
+  const memberKeys = () => { const k = Object.keys(counts()); return k.length ? k : Object.keys(series); };
+  const randMember = () => any(Object.keys(series).filter(k => series[k].some(x => x > 0)));
+  const groupTotals = () => {
+    const t = {}, n = {};
+    Object.entries(counts()).forEach(([k, v]) => { const g = k.split('/')[0]; t[g] = (t[g] || 0) + v; n[g] = (n[g] || 0) + 1; });
+    return { t, n };
+  };
+  const scansIn = prefix => hist.filter(u => ymdOf(u.timestamp).startsWith(prefix));
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(2), mm = String(now.getMonth() + 1).padStart(2, '0');
+  const archiveGB = () => { const m = /([\d.]+)\s*(TB|GB)/i.exec(s._archive_size || ''); return m ? +m[1] * (/tb/i.test(m[2]) ? 1024 : 1) : 0; };
+  data.ping = null;
+  const ping = () => {
+    const t0 = performance.now();
+    return fetch('stats.json', { cache: 'no-store' }).then(r => { if (r.ok) data.ping = Math.round(performance.now() - t0); }).catch(() => {});
+  };
+  ping();
+
+  const CN_COMMANDS = [
+    { cmd: ['status', 'update --last', 'tail -1 updates.log'], out: () => [
+      [['#' + N, 'v'], ['indexed'], ['·', 'd'], ['+' + fmt(latest.total), 'up'], ['new']],
+      [['update'], ['#' + N, 'v'], ['complete'], ['·', 'd'], ['+' + fmt(latest.total), 'up'], ['images']],
+      [[ymdOf(latest.timestamp), 'v'], ['·', 'd'], ['+' + fmt(latest.total), 'up'], ['added'], ['·', 'd'], [String((latest.groups || []).length), 'v'], ['groups']]
+    ] },
+    { cmd: ['next-update', 'cron -l', 'eta --update'], out: () => {
+      if (!cadence) return null;
+      const left = Math.round(cadence.avg - cadence.since), ago = Math.round(cadence.since);
+      const every = ['every ~' + Math.round(cadence.avg) + ' days', 'd'];
+      const lastScan = [['last update'], [ago < 1 ? 'today' : ago + (ago === 1 ? ' day ago' : ' days ago'), 'v'], ['·', 'd'], every];
+      if (left >= 1) return [[['next update'], ['in ' + daysTxt(left), 'v'], ['·', 'd'], every], lastScan];
+      if (left > -1) return [[['next update'], ['today', 'v'], ['·', 'd'], every], lastScan];
+      return [[['next update overdue'], ['by ' + daysTxt(-left), 'dn']], lastScan];
+    } },
+    { cmd: ['birthdays --week', 'cal --birthdays', 'next-birthday', 'grep birthday calendar'], out: () => {
+      const p = data.bdays; if (!p || !p.length) return null;
+      const byNext = p.slice().sort((a, b) => a.until - b.until);
+      const todays = p.filter(b => b.until === 0);
+      if (todays.length) return [[['happy birthday'], ...todays.slice(0, 3).map(b => [b.member, 'n'])]];
+      const nx = byNext[0];
+      const sameDay = p.filter(b => b.until === nx.until).length - 1;
+      const week = p.filter(b => b.until <= 7);
+      const month = p.filter(b => b.m === now.getMonth() + 1);
+      const lastOne = p.slice().sort((a, b) => a.ago - b.ago)[0];
+      const opts = [
+        (week.length ? [[String(week.length), 'v'], ['this week']] : [['no birthdays this week']])
+          .concat([['·', 'd'], ['next'], [nx.member, 'n']], sameDay > 0 ? [['+' + sameDay, 'd']] : [], [['in ' + daysTxt(nx.until), 'v']]),
+        [['next birthday'], [nx.member, 'n'], [groupOf(nx.group + '/x'), 'd'], ['in ' + daysTxt(nx.until), 'v']],
+        [[String(month.length), 'v'], ['birthdays this month']]
+      ];
+      if (lastOne && lastOne.ago > 0) opts.push([['last'], [lastOne.member, 'n'], [lastOne.ago + (lastOne.ago === 1 ? ' day ago' : ' days ago'), 'd']]);
+      return opts;
+    } },
+    { cmd: ['oldest', 'head -1 timeline', 'find . -oldest'], out: () => {
+      const a = data.activity; if (!a || !a.members) return null;
+      let best = null;
+      const groups = Object.keys(a.members);
+      groups.forEach(g => Object.keys(a.members[g]).forEach(m => {
+        const f = firstMonth(g, m);
+        if (f && (!best || f < best.f)) best = { f, g, m };
+      }));
+      if (!best) return null;
+      const g = any(groups);
+      let gb = null;
+      Object.keys(a.members[g]).forEach(m => { const f = firstMonth(g, m); if (f && (!gb || f < gb.f)) gb = { f, m }; });
+      const opts = [[['oldest record'], [best.f, 'v'], ['·', 'd'], [best.m, 'n']]];
+      if (gb) opts.push([['oldest in'], [groupOf(g + '/x'), 'n'], [gb.f, 'v'], ['·', 'd'], [gb.m, 'n']]);
+      return opts;
+    } },
+    { pick: randMember, cmd: k => ['first-seen ' + lower(k), 'head -1 ' + lower(k) + '/', 'since? ' + lower(k)], out: k => {
+      const f = firstMonth(k.split('/')[0], nameOf(k)); if (!f) return null;
+      const total = data.counts && data.counts[k];
+      return [[nameOf(k), 'n'], ['first record'], [f, 'v']].concat(
+        typeof total === 'number' ? [['·', 'd'], [fmt(total), 'v'], ['images']] : []);
+    } },
+    { id: 'since-visit', cmd: ['diff --since-visit', 'news', 'what-changed'], out: () => {
+      const r = sinceVisit(); if (!r) return null;
+      return r.k ? [[nameOf(r.k), 'n'], ['+' + fmt(r.n), 'up'], ['since your last visit']]
+                 : [['nothing new since your last visits', 'd']];
+    } },
+    { cmd: ['uniq -c', 'dedupe --stats', 'sha1sum * | uniq | wc -l'], out: () => {
+      const u = data.uniq; if (!u || !u.total_images) return null;
+      const dup = (1 - u.unique_images / u.total_images) * 100;
+      return [
+        [[fmt(u.unique_images), 'v'], ['unique'], ['·', 'd'], [dup.toFixed(1) + '%', 'v'], ['duplicates']],
+        [[fmt(u.total_images - u.unique_images), 'v'], ['duplicates found']]
+      ];
+    } },
+    { cmd: ['ls ./unsorted | wc -l', 'queue --unassigned', 'todo'], out: () => {
+      const u = data.unassigned; if (!u || !u.unassigned_count) return null;
+      const pct = s.images ? (u.unassigned_count / s.images * 100).toFixed(1) + '%' : null;
+      return [[[fmt(u.unassigned_count), 'v'], ['awaiting assignment']]].concat(
+        pct ? [[[pct, 'v'], ['of all images'], ['·', 'd'], ['awaiting assignment', 'd']]] : []);
+    } },
+    { cmd: ['du -sh', 'df -h /archive', 'du -sh . --apparent-size'], out: () => {
+      if (!s._archive_size) return null;
+      const gb = archiveGB();
+      return [[[s._archive_size, 'v'], ['archived'], ['·', 'd'], [fmt(s.images), 'v'], ['images']]].concat(
+        gb && s.images ? [[['~' + (gb * 1024 / s.images).toFixed(2) + ' MB', 'v'], ['per image'], ['·', 'd'], [s._archive_size, 'd']]] : []);
+    } },
+    { cmd: ['top -n 1', 'top --update', 'sort -rn last.update | head -1'], out: () => {
+      const rows = Object.keys(series).map(k => [k, series[k][N - 1]]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+      if (!rows.length) return null;
+      const [k, n] = rows[0];
+      return [
+        [['top'], [nameOf(k), 'n'], ['+' + fmt(n), 'up'], [groupOf(k), 'd']],
+        [['top'], ...rows.slice(0, 3).map(r => [nameOf(r[0]), 'n'])]
+      ];
+    } },
+    { cmd: ['top --group', 'group-by --last', 'sort groups | head -1'], out: () => {
+      const g = (latest.groups || []).slice().sort((a, b) => (b.total || 0) - (a.total || 0))[0];
+      return g ? [['top'], [groupOf(g.name + '/x'), 'n'], ['+' + fmt(g.total), 'up'], ['·', 'd'], [String((g.members || []).length), 'v'], ['members']] : null;
+    } },
+    { cmd: ['top --all-time', 'wc -l */ | sort -rn | head -1', 'ls -S | head -1'], out: () => {
+      const c = counts(); if (!Object.keys(c).length) return null;
+      const [k, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+      const gt = groupTotals(), [g, gn] = Object.entries(gt.t).sort((a, b) => b[1] - a[1])[0];
+      return [
+        [['top'], [nameOf(k), 'n'], [fmt(n), 'v'], ['images'], [groupOf(k), 'd']],
+        [['top'], [groupOf(g + '/x'), 'n'], [fmt(gn), 'v'], ['images']]
+      ];
+    } },
+    { pick: () => any(memberKeys()), cmd: k => ['count ' + lower(k), 'wc -l ' + lower(k) + '/', 'ls ' + lower(k) + ' | wc -l'], out: k => {
+      const c = counts(); if (typeof c[k] !== 'number') return null;
+      const rank = Object.values(c).filter(v => v > c[k]).length + 1;
+      return [[nameOf(k), 'n'], [fmt(c[k]), 'v'], ['images'], ['·', 'd'], ['rank'], ['#' + rank, 'v']];
+    } },
+    { pick: randMember, cmd: k => ['spark ' + lower(k), 'history ' + lower(k), 'plot ' + lower(k) + ' --last 12'], out: k => {
+      const v = series[k].slice(-12);
+      return v.some(x => x > 0) ? [[nameOf(k), 'n'], [sparkText(v), 'v'], ['+' + fmt(v[v.length - 1]), 'up']] : null;
+    } },
+    { pick: randMember, cmd: k => ['peak ' + lower(k), 'busiest ' + lower(k)], out: k => {
+      const a = data.activity, [g, m] = k.split('/');
+      const v = a && a.members && a.members[g] && a.members[g][m];
+      if (!Array.isArray(v) || !v.length) return null;
+      let i = 0; v.forEach((x, j) => { if (x > v[i]) i = j; });
+      return v[i] > 0 ? [[nameOf(k), 'n'], ['peak'], [String(a.dates[i] || '').slice(0, 7), 'v'], ['·', 'd'], [fmt(v[i]), 'v'], ['photos']] : null;
+    } },
+    { pick: randMember, cmd: k => ['streak ' + lower(k), 'uptime ' + lower(k)], out: k => {
+      const v = series[k]; let n = 0;
+      for (let i = N - 1; i >= 0 && v[i] > 0; i--) n++;
+      return n >= 3 ? [[nameOf(k), 'n'], [String(n), 'v'], ['updates in a row']] : null;
+    } },
+    { cmd: ['max --update', 'sort -n updates | tail -1', 'record'], out: () => {
+      let i = 0; hist.forEach((u, j) => { if ((u.total || 0) > (hist[i].total || 0)) i = j; });
+      return [['biggest update'], ['#' + (i + 1), 'v'], [ymdOf(hist[i].timestamp), 'd'], ['+' + fmt(hist[i].total), 'up']];
+    } },
+    { cmd: ['avg --update', 'stats --mean', 'awk mean updates.log'], out: () => {
+      const t = hist.reduce((a, u) => a + (u.total || 0), 0);
+      return [['avg'], [fmt(Math.round(t / N)), 'v'], ['per update'], ['·', 'd'], [String(N), 'v'], ['updates']];
+    } },
+    { cmd: () => ['diff #' + (N - 1) + ' #' + N, 'cmp last 2'], out: () => {
+      if (!prev) return null;
+      const d = Math.round(((latest.total || 0) / Math.max(1, prev.total || 0) - 1) * 100);
+      return [['+' + fmt(latest.total), 'up'], ['vs'], ['+' + fmt(prev.total), 'd'], ['·', 'd'], [(d >= 0 ? '▲' : '▼') + Math.abs(d) + '%', d >= 0 ? 'up' : 'dn']];
+    } },
+    { cmd: ['ls MEMBERS | wc -l', 'roster --count', 'who | wc -l'], out: () => [
+      [[String(s.members), 'v'], ['members'], ['·', 'd'], [String(s.groups), 'v'], ['groups']],
+      [[String(s.groups), 'v'], ['groups'], ['·', 'd'], ['~' + Math.round(s.images / Math.max(1, s.members)).toLocaleString(), 'v'], ['images'], ['per member', 'd']]
+    ] },
+    { cmd: ['ping archive', 'curl -sI stats.json', 'ping -c 1 terminal'], out: () => {
+      const ms = data.ping;
+      ping();                                    // refresh for next time
+      if (ms == null) return null;
+      return [[['reply in'], [ms + 'ms', 'v']], [['200 OK', 'up'], ['·', 'd'], [ms + 'ms', 'v']]];
+    } },
+    { cmd: ['date', 'date +%y%m%d', 'clock'], out: () => {
+      const d = new Date(), p2 = n => String(n).padStart(2, '0');
+      return [[[String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()), 'v'], [p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()), 'v'], ['local', 'd']]];
+    } },
+    { cmd: ['uptime', 'since', 'age --archive'], out: () => {
+      const t = parseTs(hist[0] && hist[0].timestamp); if (!Number.isFinite(t)) return null;
+      const mo = Math.max(0, Math.round((Date.now() - t) / (30.44 * 864e5)));
+      const y = Math.floor(mo / 12), m = mo % 12;
+      return [['archive up'], [(y ? y + 'y ' : '') + m + 'm', 'v'], ['·', 'd'], [String(N), 'v'], ['updates'], ['since'], [ymdOf(hist[0].timestamp), 'd']];
+    } },
+    { cmd: () => ['grep ' + yy + mm + ' updates.log', 'cal --month', 'grep ' + yy + ' updates.log'], out: () => {
+      const m = scansIn(yy + mm), y = scansIn(yy);
+      const sum = a => a.reduce((t, u) => t + (u.total || 0), 0);
+      const opts = [];
+      if (m.length) opts.push([['+' + fmt(sum(m)), 'up'], ['added this month'], ['·', 'd'], [String(m.length), 'v'], ['updates']]);
+      if (y.length) opts.push([['+' + fmt(sum(y)), 'up'], ['added this year'], ['·', 'd'], [String(y.length), 'v'], ['updates']]);
+      return opts.length ? opts : null;
+    } },
+    { cmd: ['grep -L * last.update', 'missing --last', 'quiet'], out: () => {
+      const quiet = Object.keys(series).filter(k => series[k][N - 1] === 0 && series[k].slice(-6, -1).every(x => x > 0));
+      return quiet.length ? [[any(quiet).split('/')[1], 'n'], ['no new images this update', 'd']] : null;
+    } },
+    { cmd: ['history --mine', 'last -3', 'recent'], out: () => {
+      let r = [];
+      try { r = JSON.parse(localStorage.getItem('sb-recent') || '[]').filter(k => k.indexOf('SITE/') !== 0 && series[k]); } catch (e) {}
+      return r.length ? [['recently viewed'], ...r.slice(0, 3).map(k => [nameOf(k), 'n'])] : null;
+    } },
+    { pick: () => { const g = Object.keys(groupTotals().t); return g.length ? any(g) : null; },
+      cmd: g => ['count --group ' + String(g || '').toLowerCase().replace(/\s+/g, '_'), 'du -s ' + String(g || '').toLowerCase().replace(/\s+/g, '_') + '/'], out: g => {
+      const gt = groupTotals(); if (!g || !gt.t[g]) return null;
+      const share = (gt.t[g] / Object.values(gt.t).reduce((a, b) => a + b, 0) * 100).toFixed(1) + '%';
+      return [
+        [[groupOf(g + '/x'), 'n'], [fmt(gt.t[g]), 'v'], ['images'], ['·', 'd'], [String(gt.n[g]), 'v'], ['members']],
+        [[groupOf(g + '/x'), 'n'], [share, 'v'], ['of the archive']]
+      ];
+    } }
+  ];
+
+  // Queue: "since your last visit" goes first when there is something to say, then a shuffled round.
+  let queue = [], pending = null;
+  const sv = sinceVisit();
+  function refill() {
+    queue = CN_COMMANDS.slice();
+    for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
+  }
+  function nextCommand() {
+    for (let tries = 0; tries < CN_COMMANDS.length * 2; tries++) {
+      if (!queue.length) refill();
+      const c = queue.shift();
+      const arg = c.pick ? c.pick() : null;
+      let parts = null;
+      try { parts = c.out(arg); } catch (e) { parts = null; }
+      if (!parts || !parts.length) continue;
+      if (Array.isArray(parts[0][0])) parts = any(parts);          // several phrasings: pick one
+      let cmd = typeof c.cmd === 'function' ? c.cmd(arg) : c.cmd;
+      if (Array.isArray(cmd)) cmd = any(cmd);
+      pending = parts;
+      return cmd;
+    }
+    pending = null;
+    return null;
+  }
+
+  // Like a real terminal: on Enter the command moves up into the history, its output prints
+  // under it at once, and the oldest lines scroll off the top. CN_HISTORY = lines kept on screen.
+  const CN_HISTORY = 2;
+  function print(cmd, parts) {
+    const echo = el('div', 'cn-res cn-echo');
+    echo.append(el('span', 'cn-prompt', '>'), el('span', null, cmd));
+    echo.lastChild.setAttribute('data-i18n-skip', '');
+    const ln = el('div', 'cn-res');
+    parts.forEach(([t, c]) => {
+      const sp = ln.appendChild(el('span', c ? 'cn-' + c : null, t));
+      if (c === 'raw') sp.setAttribute('data-i18n-skip', '');
+    });
+    out.append(echo, ln);
+    while (out.children.length > CN_HISTORY) out.firstElementChild.remove();
+  }
+
+  // first lines straight away (status), so the box is never empty; then "since your last visit"
+  // is the first thing typed when there is something new for this visitor
+  print('status', CN_COMMANDS[0].out()[0]);
+  if (sv && sv.k) queue = [CN_COMMANDS.find(c => c.id === 'since-visit')];
+
+  /* ---- Live mode: click the panel (or tab to it) and type ----
+     The auto-typer pauses. While there is text, the two history lines show the matching commands
+     (up/down to pick, tab to complete, enter to run). Enter prints the result into the history like
+     the auto-typer does. Escape on an empty line, or a click anywhere outside the panel, hands it
+     back to the auto-typer. Every command above works, with any of its spellings; ones that take a
+     member or group ("count xili") complete the name too. Extra built-ins: help, clear, exit. */
+  const ARG = '\u0001';
+  const BUILTINS = [
+    { names: ['help'], run: () => [['tab', 'v'], ['complete'], ['·', 'd'], ['↑↓', 'v'], ['browse'], ['·', 'd'], ['esc', 'v'], ['exit']] },
+    { names: ['clear'], run: () => { out.textContent = ''; return null; } },
+    { names: ['exit'], run: () => { setTimeout(() => input.blur(), 0); return null; } },
+    // secret: never suggested or completed; opens the footer's egg (footer.html .egg-trigger)
+    { names: ['egg'], hidden: true, run: () => {
+      const t = document.querySelector('.egg-trigger');
+      if (!t) return null;
+      setTimeout(() => { input.blur(); t.click(); }, 250);
+      return [['...', 'd']];
+    } }
+  ];
+  const groupKeys = () => Object.keys(groupTotals().t);
+  // every spelling of every command, with the argument (if any) as ARG
+  const templates = [];
+  CN_COMMANDS.forEach(c => {
+    let list;
+    try {
+      if (c.pick) {
+        const probe = c.cmd.length && /group/.test(String(c.cmd)) ? ARG : 'x/' + ARG;
+        list = c.cmd(probe).map(t => t.split(ARG.toLowerCase()).join(ARG));
+      } else {
+        list = typeof c.cmd === 'function' ? c.cmd() : c.cmd;
+      }
+    } catch (e) { list = []; }
+    [].concat(list).forEach(t => templates.push({ c, t: String(t), arg: !!c.pick && String(t).indexOf(ARG) !== -1 }));
+  });
+  BUILTINS.forEach(b => b.names.forEach(t => templates.push({ b, t, arg: false, hidden: !!b.hidden })));
+  const isGroupCmd = c => c && c.pick && /group/.test(String(c.cmd));
+  const argNames = c => isGroupCmd(c)
+    ? groupKeys().map(g => ({ key: g, name: g.toLowerCase().replace(/\s+/g, '_') }))
+    : Object.keys(series).map(k => ({ key: k, name: lower(k) }));
+
+  // matches for what is typed: [{ text, from, run: { c|b, arg } }]
+  function matches(raw) {
+    const t = raw.replace(/^\s+/, '').toLowerCase();
+    const res = [], seen = new Set();
+    const add = (text, rank, run, typedLen) => { if (!seen.has(text)) { seen.add(text); res.push({ text, rank, run, typedLen }); } };
+    templates.forEach(tp => {
+      if (tp.hidden) return;                 // secret commands only run when typed in full
+      if (!tp.arg) {
+        if (!t) add(tp.t, 3, tp);
+        else if (tp.t.indexOf(t) === 0) add(tp.t, 0, tp, t.length);
+        else if (t.length > 1 && tp.t.indexOf(t) > 0) add(tp.t, 2, tp);
+        return;
+      }
+      const at = tp.t.indexOf(ARG), pre = tp.t.slice(0, at), post = tp.t.slice(at + 1);
+      const ph = isGroupCmd(tp.c) ? '<group>' : '<member>';
+      if (t.length <= pre.length) {
+        if (pre.indexOf(t) === 0) add(pre + ph + post, t ? 0 : 3, Object.assign({}, tp, { key: null }), t.length);
+        return;
+      }
+      if (t.indexOf(pre) !== 0) return;
+      const q = t.slice(pre.length).replace(post, '');
+      const names = argNames(tp.c);
+      const starts = names.filter(n => n.name.indexOf(q) === 0);
+      const has = q ? names.filter(n => n.name.indexOf(q) > 0) : [];
+      starts.concat(has).forEach(n => add(pre + n.name + post, n.name.indexOf(q) === 0 ? 1 : 2,
+        Object.assign({}, tp, { key: n.key }), pre.length + (n.name.indexOf(q) === 0 ? q.length : 0)));
+    });
+    res.sort((a, b) => a.rank - b.rank);
+    return res;
+  }
+
+  // what an exact line means: a command (with its argument) or null
+  function resolve(raw) {
+    const t = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!t) return null;
+    // longest spelling first, so "count --group x" isn't read as "count <member>"
+    const byLen = templates.slice().sort((a, b) => b.t.length - a.t.length);
+    for (const tp of byLen) {
+      if (!tp.arg) { if (tp.t === t) return tp; continue; }
+      const at = tp.t.indexOf(ARG), pre = tp.t.slice(0, at), post = tp.t.slice(at + 1);
+      if (t === pre.trim()) return Object.assign({}, tp, { key: null });          // "count" = someone random
+      if (t.indexOf(pre) !== 0 || !t.endsWith(post)) continue;
+      const q = t.slice(pre.length, t.length - post.length);
+      const hit = argNames(tp.c).filter(n => n.name === q);
+      return Object.assign({}, tp, { key: hit.length ? any(hit).key : undefined, q });
+    }
+    return null;
+  }
+
+  function runLine(raw, viaSuggestion) {
+    let r = resolve(raw);
+    const text = raw.trim();
+    // a line that isn't a whole command (or names nobody) runs the highlighted suggestion instead
+    const useSugg = !!viaSuggestion && (!r || r.key === undefined);
+    if (useSugg) r = viaSuggestion.run;
+    if (!r) {
+      print(text, [['command not found:', 'dn'], [text.split(' ')[0], 'raw']]);
+      lg('console-cmd', text, 'miss');
+      return;
+    }
+    let echo = useSugg ? viaSuggestion.text : text.toLowerCase();
+    if (r.b) {
+      const parts = r.b.run();
+      if (parts) print(echo, parts);
+      lg('console-cmd', r.b.names[0], 'ok');
+      return;
+    }
+    const c = r.c;
+    let arg = null;
+    if (c.pick) {
+      if (r.key === undefined) {
+        print(echo, [['no such ' + (isGroupCmd(c) ? 'group' : 'member') + ':', 'dn'], [r.q || '', 'raw']]);
+        lg('console-cmd', text, 'miss');
+        return;
+      }
+      arg = r.key || c.pick();
+      if (!r.key) echo = r.t.split(ARG).join(isGroupCmd(c) ? String(arg).toLowerCase().replace(/\s+/g, '_') : lower(arg));
+    }
+    let parts = null;
+    try { parts = c.out(arg); } catch (e) { parts = null; }
+    if (parts && parts.length && Array.isArray(parts[0][0])) parts = any(parts);
+    print(echo, parts && parts.length ? parts : [['no data right now', 'd']]);
+    lg('console-cmd', echo, 'ok');
+  }
+
+  let live = false, typer = null, found = [], sel = 0, typedOnce = false, mine = [], mineAt = -1;
+  function paintUser() {
+    const v = input.value, at = input.selectionStart == null ? v.length : input.selectionStart;
+    user.textContent = '';
+    user.append(document.createTextNode(v.slice(0, at)), caret, document.createTextNode(v.slice(at)));
+    hint.hidden = !!v;
+  }
+  function paintSugg() {
+    const v = input.value;
+    found = v.trim() ? matches(v) : [];
+    if (sel >= found.length) sel = 0;
+    sugg.textContent = '';
+    const show = !!v.trim();
+    sugg.hidden = !show;
+    out.hidden = show;
+    if (!show) return;
+    if (!found.length) {
+      sugg.appendChild(el('div', 'cn-sg cn-sg-none', 'no matching commands'));
+      return;
+    }
+    // a two-line window that follows the selection
+    const top = Math.min(Math.max(0, sel - 1), Math.max(0, found.length - 2));
+    found.slice(top, top + 2).forEach((m, i) => {
+      const row = el('div', 'cn-sg' + (top + i === sel ? ' is-sel' : ''));
+      row.setAttribute('data-i18n-skip', '');
+      const n = m.typedLen || 0;
+      row.append(el('b', null, m.text.slice(0, n)), el('span', null, m.text.slice(n)));
+      if (top + i === sel && found.length > 2) row.appendChild(el('i', 'cn-sg-n', (sel + 1) + '/' + found.length));
+      row.addEventListener('pointerdown', ev => { ev.preventDefault(); sel = top + i; complete(); });
+      sugg.appendChild(row);
+    });
+  }
+  function complete() {
+    const m = found[sel]; if (!m) return;
+    // a placeholder completes up to it ("count "), anything else completes fully
+    const ph = m.text.search(/<(member|group)>/);
+    input.value = ph === -1 ? m.text : m.text.slice(0, ph);
+    input.setSelectionRange(input.value.length, input.value.length);
+    sel = 0;
+    refresh();
+  }
+  function refresh() { paintUser(); paintSugg(); }
+
+  function enter() {
+    if (live) return;
+    live = true;
+    item.classList.add('is-live');
+    if (typer) typer.setEnabled(false);
+    ghost.textContent = '';
+    refresh();
+    if (!typedOnce) { typedOnce = true; lg('console-focus'); }
+  }
+  function leave() {
+    if (!live) return;
+    live = false;
+    item.classList.remove('is-live');
+    input.value = '';
+    user.textContent = '';
+    field.insertBefore(caret, hint);
+    sugg.hidden = true;
+    out.hidden = false;
+    if (typer) typer.setEnabled(true);
+  }
+  input.addEventListener('focus', enter);
+  // a click anywhere outside the panel hands it back to the auto-typer
+  document.addEventListener('pointerdown', e => { if (live && !item.contains(e.target)) { leave(); input.blur(); } });
+  input.addEventListener('blur', () => setTimeout(() => {
+    // leave on a click or tab elsewhere; switching windows keeps the line as it is
+    if (document.activeElement !== input && document.hasFocus()) leave();
+  }, 0));
+  input.addEventListener('input', () => { enter(); sel = 0; mineAt = -1; refresh(); });
+  ['keyup', 'click', 'select'].forEach(ev => input.addEventListener(ev, paintUser));
+  input.addEventListener('keydown', e => {
+    enter();             // focus events can be missed when the window itself isn't focused
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const v = input.value;
+      if (!v.trim()) return;
+      runLine(v, found[sel] || null);
+      mine.unshift(v.trim()); mine = mine.slice(0, 20); mineAt = -1;
+      input.value = ''; sel = 0; refresh();
+    } else if (e.key === 'Tab') {
+      if (found.length) { e.preventDefault(); complete(); }
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      if (found.length && mineAt === -1) { sel = (sel + d + found.length) % found.length; paintSugg(); return; }
+      // empty line: up/down go through what this visitor already ran, like a shell
+      if (!mine.length) return;
+      mineAt = Math.max(-1, Math.min(mine.length - 1, mineAt - d));
+      input.value = mineAt === -1 ? '' : mine[mineAt];
+      input.setSelectionRange(input.value.length, input.value.length);
+      const keep = mineAt; sel = 0; refresh(); mineAt = keep;
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (input.value) { input.value = ''; sel = 0; refresh(); } else input.blur();
+    }
+  });
+  // a click anywhere in the panel (except a mover link) focuses the line
+  item.addEventListener('pointerdown', e => {
+    if (e.target.closest('a, .cn-sg')) return;
+    e.preventDefault();
+    input.focus({ preventScroll: true });
+  });
+
+  let started = false;
+  const start = () => {
+    if (started || !window.Typer) return;
+    started = true;
+    typer = Typer.attach(input, Object.assign({
+      source: () => nextCommand(),
+      when: 'always',
+      ghost,
+      host: box,
+      exit: 'enter',
+      typoChance: 0.25,
+      onEnter: text => { if (pending) print(text, pending); pending = null; }
+    }, CN_TYPER));
+    if (live) typer.setEnabled(false);
+  };
+  // give the late data a moment, so the first rounds can use it
+  setTimeout(start, 1200);
+
+  item.addEventListener('click', e => {
+    const a = e.target.closest('a.cn-mv');
+    if (a) lg('console-mover', a.querySelector('.cn-mv-name').textContent, a.classList.contains('cn-up') ? 'up' : 'down');
+  });
+  return item;
+}
+
 function buildStatStrip() {
   const strip = document.getElementById('stat-strip');
+  const CADENCE_N = 30;                 // average gap between updates is taken over this many recent updates
+  const getJSON = url => fetch(url, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
+  const fmt = n => Number(n || 0).toLocaleString();
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const ymd = s => { const m = /^(\d{2})(\d{2})(\d{2})/.exec(String(s || '')); return m ? Date.UTC(2000 + +m[1], +m[2] - 1, +m[3]) : NaN; };
 
-  fetch('stats.json', { cache: "no-cache" })
-    .then(r => r.json())
-    .then(s => {
-      const parsed = /^(\d{2})(\d{2})(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(s.last_updated);
-      let dateLabel = s.last_updated;
-      let relLabel = '';
+  // Big mono number with faint "8" ghosts behind each digit (same treatment as the member page count).
+  function odometer(n, cls) {
+    const box = el('div', 'st-count' + (cls ? ' ' + cls : ''));
+    for (const ch of fmt(n)) box.appendChild(/\d/.test(ch) ? el('span', 'cd', ch) : el('span', 'cc', ch));
+    return box;
+  }
+  const sep = () => el('div', 'st-sep');
 
-      if (parsed) {
-        const [, yy, mm, dd, hh, min, ss] = parsed;
-        dateLabel = `${yy}${mm}${dd}`;
-        const updated = new Date(2000 + Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(min), Number(ss));
-        relLabel = relativeTime(updated);
+  Promise.all([
+    getJSON('stats.json'),
+    getJSON('stats_last.json').catch(() => null),
+    (window.HIST_P || Promise.resolve([])).catch(() => [])
+  ]).then(([s, last, hist]) => {
+    hist = Array.isArray(hist) ? hist : [];
+    const parsed = /^(\d{2})(\d{2})(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(s.last_updated);
+    let dateLabel = s.last_updated, timeLabel = '', relLabel = '';
+    if (parsed) {
+      const [, yy, mm, dd, hh, min, ss] = parsed;
+      dateLabel = `${yy}${mm}${dd}`;
+      timeLabel = `${hh}:${min}`;
+      relLabel = relativeTime(new Date(2000 + Number(yy), Number(mm) - 1, Number(dd), Number(hh), Number(min), Number(ss)));
+    }
+    const delta = key => (last && Number.isFinite(last[key]) && s[key] > last[key]) ? s[key] - last[key] : 0;
+    let cadence = null;      // { avg, since } in days, for the console
+
+    strip.textContent = '';
+
+    /* --- Images --- */
+    const a = el('div', 'st-item st-images');
+    a.appendChild(el('div', 'st-label', 'images'));
+    a.appendChild(odometer(s.images));
+    const aSub = el('div', 'st-sub');
+    const d = delta('images');
+    if (d) {
+      const pct = (d / Math.max(1, s.images - d)) * 100;
+      aSub.append(el('span', 'st-up', '+' + fmt(d)), el('span', 'st-dot', '·'), el('span', null, '+' + pct.toFixed(pct < 1 ? 2 : 1) + '%'));
+    }
+    a.appendChild(aSub);
+    strip.appendChild(a);
+
+    /* --- Last updated --- */
+    strip.appendChild(sep());
+    const l = el('div', 'st-item st-stamp');
+    l.appendChild(el('div', 'st-label', 'last updated'));
+    l.appendChild(el('div', 'st-when', relLabel || dateLabel));
+    const lSub = el('div', 'st-sub');
+    lSub.append(el('span', 'st-live'), el('span', null, dateLabel), el('span', 'st-dim', timeLabel));
+    l.appendChild(lSub);
+    const days = hist.slice(-CADENCE_N - 1).map(x => ymd(x.timestamp)).filter(Number.isFinite);
+    if (days.length > 2) {
+      const avgExact = (days[days.length - 1] - days[0]) / 864e5 / (days.length - 1);
+      const avgDays = Math.round(avgExact);
+      if (avgDays > 0) {
+        l.appendChild(el('div', 'st-sub st-cadence', 'every ~' + avgDays + (avgDays === 1 ? ' day' : ' days')));
+        // Freshness: --success right after an update, fading to --gold at the usual gap, then to
+        // --error by 1.5x the usual gap. Built from the theme variables, so it follows light/dark.
+        if (parsed) {
+          const [, yy, mm, dd, hh, mi] = parsed;
+          const since = (Date.now() - new Date(2000 + +yy, +mm - 1, +dd, +hh, +mi).getTime()) / 864e5;
+          const t = Math.max(0, since / avgExact);
+          cadence = { avg: avgExact, since };
+          const pct = v => (Math.min(1, Math.max(0, v)) * 100).toFixed(0) + '%';
+          l.style.setProperty('--fresh', t <= 1
+            ? `color-mix(in oklab, var(--success), var(--gold) ${pct(t)})`
+            : `color-mix(in oklab, var(--gold), var(--error) ${pct((t - 1) / 0.5)})`);
+          const dotEl = l.querySelector('.st-live');
+          if (dotEl) dotEl.title = since.toFixed(1) + ' / ~' + avgDays + ' days';
+        }
       }
+    }
+    strip.appendChild(l);
 
-      strip.innerHTML = `
-        <div class="stat-cell"><div class="stat-value">${s.images.toLocaleString()}</div><div class="stat-label">images</div></div>
-        <div class="stat-cell"><div class="stat-value">${s.groups}</div><div class="stat-label">groups</div></div>
-        <div class="stat-cell"><div class="stat-value">${s.members}</div><div class="stat-label">members</div></div>
-        <div class="stat-cell">
-          <div class="stat-value">${dateLabel}</div>
-          <div class="stat-label">last updated${relLabel ? ` <span class="stat-sub">· ${relLabel}</span>` : ''}</div>
-        </div>
-      `;
-    })
-    .catch(() => { strip.style.display = 'none'; });
+    /* --- Members / groups: plain counts --- */
+    const countItem = (label, n, key, cls) => {
+      strip.appendChild(sep());
+      const m = el('div', 'st-item ' + cls);
+      m.appendChild(el('div', 'st-label', label));
+      m.appendChild(odometer(n, 'st-count-sm'));
+      const sub = el('div', 'st-sub');
+      const dn = delta(key);
+      if (dn) sub.append(el('span', 'st-up', '+' + dn), el('span', null, 'new'));
+      m.appendChild(sub);
+      return m;
+    };
+    /*strip.appendChild(countItem('members', s.members, 'members', 'st-members'));
+    strip.appendChild(countItem('groups', s.groups, 'groups', 'st-groups'));*/
+    strip.appendChild(sep());
+    strip.appendChild(buildHomeSearch());
+    strip.appendChild(sep());
+    strip.appendChild(buildConsole(s, hist, cadence));
+
+    /* --- Images per update: small area chart with a hover readout (off: STRIP_CHART) --- */
+    if (STRIP_CHART && hist.length > 1) {
+      strip.appendChild(sep());
+      const c = el('div', 'st-item st-chart');
+      const head = el('div', 'st-chart-head');
+      head.appendChild(el('div', 'st-label', 'images per update'));
+      const legend = el('div', 'st-legend');
+      c.appendChild(head);
+
+      const totals = hist.map(x => x.total || 0);
+      const max = Math.max(1, ...totals);
+      const avg = totals.reduce((p, q) => p + q, 0) / totals.length;
+      const N = totals.length;
+      const pts = totals.map((t, i) => `${i},${(100 - (t / max) * 100).toFixed(2)}`);
+      const plot = el('div', 'st-plot');
+      plot.innerHTML =
+        `<svg viewBox="0 0 ${N - 1} 100" preserveAspectRatio="none" aria-hidden="true">` +
+        `<path class="st-area" d="M0,100 L${pts.join(' L')} L${N - 1},100 Z"/>` +
+        `<path class="st-line" d="M${pts.join(' L')}"/></svg>`;
+      const avgLine = el('div', 'st-avg'); avgLine.style.bottom = (avg / max) * 100 + '%';
+      const guide = el('div', 'st-guide');
+      const dot = el('div', 'st-pt');
+      plot.append(avgLine, guide, dot);
+      c.appendChild(plot);
+
+      const foot = el('div', 'st-sub st-chart-foot');
+      const ro = el('div', 'st-readout');
+      foot.appendChild(ro);
+      legend.append(el('i', 'st-avg-key'), el('span', null, 'avg ' + fmt(Math.round(avg))));
+      foot.appendChild(legend);
+      c.appendChild(foot);
+
+      const place = i => {
+        const x = (i / (N - 1)) * 100, y = (totals[i] / max) * 100;
+        dot.style.left = x + '%'; dot.style.bottom = y + '%';
+        guide.style.left = x + '%';
+        const u = hist[i];
+        ro.textContent = '';
+        ro.append(el('span', null, '#' + (i + 1)), el('span', 'st-dim', String(u.timestamp || '').split(' ')[0]), el('span', 'st-up', '+' + fmt(u.total)));
+      };
+      plot.addEventListener('mousemove', e => {
+        const b = plot.getBoundingClientRect();
+        const i = Math.max(0, Math.min(N - 1, Math.round(((e.clientX - b.left) / b.width) * (N - 1))));
+        plot.classList.add('is-hover');
+        place(i);
+      });
+      plot.addEventListener('mouseleave', () => { plot.classList.remove('is-hover'); place(N - 1); });
+      place(N - 1);
+      strip.appendChild(c);
+    }
+
+    /* --- Glitches: decode in on start, then occasional flickers --- */
+    if (window.GlitchFX) {
+      const targets = () => strip.querySelectorAll(STRIP_FX_TARGETS);
+      const digits = () => strip.querySelectorAll('.st-images .cd');
+      GlitchFX.roll(digits(), STRIP_FX.roll);
+      GlitchFX.decode(targets(), STRIP_FX.startup);
+      GlitchFX.every(() => GlitchFX.burst(targets(), STRIP_FX.burst), STRIP_FX.burst.first, STRIP_FX.burst.every);
+      GlitchFX.every(() => GlitchFX.rollGlitch(digits()), STRIP_FX.digit.first, STRIP_FX.digit.every);
+    }
+
+  }).catch(err => { console.error('Stat strip failed:', err); strip.style.display = 'none'; });
 }
 </script>
 <script>
@@ -1094,14 +2490,14 @@ try {
 }
 
 function toThumb(rel) {
-  return rel.replace(/([^/]+)\/([^/]+)\//, '$1/$2/thumbs/');
+  return rel.replace(/([^/]+)\/([^/]+)\//, '$1/$2/thumbs/').replace(/[.][^.]+$/, '') + '.webp';
 }
 
 
 // Hover shimmer jitter (ported from the gallery): every hover gets a slightly different
 // sweep angle / speed / start delay so the tiles don't all shimmer identically.
 (function setupIndexShimmer() {
-  const SEL = '.hero-cell, .recent-gallery-box a, a.otd-tile, a.bday-row, a.bday-hero';
+  const SEL = '.hero-cell, .recent-gallery-box a, .hd-uploads a, a.otd-tile, a.bday-row, a.bday-hero';
   const j = spread => (Math.random() * 2 - 1) * spread;
   document.addEventListener('pointerover', e => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
@@ -1114,15 +2510,64 @@ function toThumb(rel) {
   });
 })();
 
-const HERO_COUNT    = 10;
+/* Hero cells per strip width: [minimum strip width in px, cells]. The widest row that fits wins.
+   Cells past the count are built but hidden, and don't load or rotate photos until shown. */
+const HERO_COUNTS = [
+  [0,    4],
+  [560,  5],
+  [760,  6],
+  [1000, 8],
+  [1300, 10],
+  [1600, 12]
+];
+const HERO_COUNT    = Math.max(...HERO_COUNTS.map(r => r[1]));
+function heroCountFor(w) {
+  let n = HERO_COUNTS[0][1];
+  HERO_COUNTS.forEach(([min, c]) => { if (w >= min) n = c; });
+  return n;
+}
 const HERO_OVERRIDE = []; // e.g. ['WONYOUNG', 'KARINA', 'MINA']
+const HERO_STEP_MS  = 1500; // one cell swaps per step, left to right, so each cell changes every COUNT × STEP
 const BASE_URL      = 'https://terril.duckdns.org/';
+const HERO_BLEED    = 1;   // px each photo extends past every cell edge
+
+/* ===== Face framing ===========================================================================
+   Photos with face data (member_latest_faces.json, built by hero.py from FACES/) are framed on
+   the member's face instead of the default top-centre crop:
+     x       the face is centred horizontally, as far as the photo's width allows (like the
+             gallery grid). Opening a cell reveals more photo around it.
+     y       where the face centre should sit, as a share of the cell height from the top. Only
+             moves a photo that is taller than its cell; otherwise it stays top-aligned.
+     minFace a face smaller than this share of the cell height (group and full-body shots) gets a
+             zoom, up to maxZoom, so it reads at strip size. maxZoom 1 = never zoom.
+   Photos without face data keep the default framing. */
+const HERO_FACE = { on: true, y: 0.4, minFace: 0.16, maxZoom: 1.4 };   // thumbs are ~400px wide, so past ~1.4 they start to soften
+
+/* ===== Hero swap style ========================================================================
+   HERO_FX_STYLE picks how a new photo comes in: 'wipe' (soft edge sweeping left to right) or
+   'settle' (fades in while easing down from a slight zoom - the calmer one).
+   ms = how long the outgoing photo stays underneath, i.e. the length of the incoming animation. */
+const HERO_FX_STYLE = 'wipe';
+const HERO_FX = {
+  wipe:   { label: 'Wipe',   ms: 1100 },
+  settle: { label: 'Settle', ms: 1400 }
+};
+function heroFx() {
+  return Object.assign({ step: HERO_STEP_MS }, HERO_FX[HERO_FX_STYLE] || HERO_FX.wipe);
+}
+function applyHeroFx() {
+  const strip = document.getElementById('hero-strip');
+  if (strip) strip.dataset.fx = HERO_FX[HERO_FX_STYLE] ? HERO_FX_STYLE : 'wipe';
+}
 
 async function buildHero() {
   const strip = document.getElementById('hero-strip');
+  const panel = document.getElementById('hero-panel');
+  const meta  = document.getElementById('hero-meta');
+  applyHeroFx();
 
   try {
-    const hist   = await fetch('update_history.json', { cache: "no-cache" }).then(r => r.json());
+    const hist   = await (window.HIST_P || fetch('update_history.json', { cache: "no-cache" }).then(r => r.json()));
     const latest = hist[hist.length - 1];
 
     const members = [];
@@ -1137,28 +2582,36 @@ async function buildHero() {
       : members
     ).slice(0, HERO_COUNT);
 
-    strip.style.gridTemplateColumns = `repeat(${top.length}, 1fr)`;
+    const date = String(latest.timestamp || '').split(' ')[0];
+    const total = latest.total || members.reduce((s, m) => s + m.count, 0);
+    meta.innerHTML = '';
+    [['pm-num', '#' + hist.length], ['pm-date', date], ['pm-total', `+${total.toLocaleString()} new images`]].forEach(([c, t]) => {
+      const sp = document.createElement('span'); sp.className = c; sp.textContent = t; meta.appendChild(sp);
+    });
 
-    const latestImages = await fetch('member_latest_images.json', { cache: "no-cache" }).then(r => r.json());
+    const [latestImages, latestFaces] = await Promise.all([
+      fetch('member_latest_images.json', { cache: "no-cache" }).then(r => r.json()),
+      HERO_FACE.on
+        ? fetch('member_latest_faces.json', { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+        : Promise.resolve({})
+    ]);
+    const swappers = [];
 
-    top.forEach(member => {
+    top.forEach((member, rank) => {
       const key = `${member.group}/${member.name}`;
       const imgs = latestImages[key] || [];
+      const page = `MEMBERS/${member.group.replace(/\s+/g,' ')}_${member.name}.html`;
+      const faces = latestFaces[key] || {};
+      const faceOf = rel => faces[rel.split('/').pop()] || null;   // [cx, cy, w, h] or null
 
-      const rel = imgs.length ? imgs[Math.floor(Math.random() * imgs.length)] : null;
-      const src = rel ? BASE_URL + rel : null;
+      const cell = document.createElement('a');
+      cell.className = 'hero-cell' + (rank === 0 ? ' is-lead' : '');
+      cell.href = page;
+      cell.setAttribute('aria-label', `${member.name} (${member.group}), +${member.count.toLocaleString()} this update`);
 
-      let currentRel = null;
-
-      const cell = document.createElement('div');
-      cell.className = 'hero-cell';
-      cell.style.cursor = 'pointer';
-      cell.addEventListener('click', () => {
-        const page = `MEMBERS/${member.group.replace(/\s+/g,' ')}_${member.name}.html`;
-        window.location.href = currentRel
-          ? `${page}#img=${encodeURIComponent(currentRel.split('/').pop())}&open=0`
-          : page;
-      });
+      function setCurrent(rel) {
+        cell.href = rel ? `${page}#img=${encodeURIComponent(rel.split('/').pop())}&open=0` : page;
+      }
 
       const bg = document.createElement('div');
       bg.className = 'hero-cell-bg';
@@ -1168,96 +2621,232 @@ async function buildHero() {
         let queue = shuffle([...imgs]);
         let index = 0;
 
-        let pendingRel = null;
-
-        function nextImage() {
-          const rel = queue[index];
-          pendingRel = rel;
-          index++;
-
-          if (index >= queue.length) {
-            queue = shuffle([...imgs]);
-            index = 0;
-          }
-
-          return BASE_URL + toThumb(rel);
+        function nextRel() {
+          const rel = queue[index++];
+          if (index >= queue.length) { queue = shuffle([...imgs]); index = 0; }
+          return rel;
         }
 
+        // Two stacked layers, one photo each. The incoming layer always animates in on top of
+        // the outgoing one, which stays fully visible underneath until the new one has covered it
+        // (no dip through the dark background mid-swap).
         const imgA = document.createElement('img');
         const imgB = document.createElement('img');
-
         imgA.className = 'hero-img visible';
         imgB.className = 'hero-img hidden';
+        imgA.alt = imgB.alt = '';
+        const layerA = document.createElement('div');
+        const layerB = document.createElement('div');
+        layerA.className = 'hero-layer is-in';
+        layerB.className = 'hero-layer';
+        layerA.style.zIndex = '1';
+        layerB.style.zIndex = '0';
+        layerA.appendChild(imgA);
+        layerB.appendChild(imgB);
+        cell.appendChild(layerA);
+        cell.appendChild(layerB);
 
-        imgA.alt = member.name;
-        imgB.alt = member.name;
+        const firstRel = nextRel();
+        cell._start = () => { if (!imgA.getAttribute('src')) { imgA._face = faceOf(firstRel); imgA.src = BASE_URL + toThumb(firstRel); } };
+        setCurrent(firstRel);
 
-        cell.appendChild(imgA);
-        cell.appendChild(imgB);
+        let showingA = true, busy = false, outTimer = 0;
 
-        imgA.src = nextImage();
-        currentRel = pendingRel;
-
-        let showingA = true;
-
-        function crossfade() {
-          const nextSrc = nextImage();
-          const nextRel = pendingRel;
-
+        if (imgs.length > 1) swappers.push({ cell, fn: function crossfade() {
+          if (busy) return;
+          busy = true;
+          const rel = nextRel();
+          const src = BASE_URL + toThumb(rel);
           const preload = new Image();
-          preload.src = nextSrc;
-
+          preload.src = src;
           preload.decode().then(() => {
-            currentRel = nextRel;
-            if (showingA) {
-              imgB.src = nextSrc;
-
-              imgA.classList.remove('visible');
-              imgA.classList.add('hidden');
-
-              imgB.classList.remove('hidden');
-              imgB.classList.add('visible');
-            } else {
-              imgA.src = nextSrc;
-
-              imgA.classList.remove('hidden');
-              imgA.classList.add('visible');
-
-              imgB.classList.remove('visible');
-              imgB.classList.add('hidden');
-            }
-
+            const [show, hide] = showingA ? [imgB, imgA] : [imgA, imgB];
+            const [inL, outL] = showingA ? [layerB, layerA] : [layerA, layerB];
+            show._face = faceOf(rel);
+            show.src = src;
+            // size it from the decoded copy before it fades in, so it never jumps into place
+            if (typeof sizeImg === 'function') sizeImg(show, cell, null, preload.naturalWidth, preload.naturalHeight);
+            hide.classList.replace('visible', 'hidden');
+            show.classList.replace('hidden', 'visible');
+            clearTimeout(outTimer);
+            const fx = heroFx();
+            inL.style.zIndex = '1';
+            outL.style.zIndex = '0';
+            inL.classList.add('is-in');
+            outTimer = setTimeout(() => outL.classList.remove('is-in'), fx.ms + 60);
             showingA = !showingA;
-          });
-        }
-
-        // Random offset
-        const delay = Math.random() * 1000;
-
-        setTimeout(() => {
-          setInterval(crossfade, 4000);
-        }, delay);
+            setCurrent(rel);
+          }).catch(() => {}).finally(() => { busy = false; });
+        } });
       }
-
-      const badge = document.createElement('div');
-      badge.className = 'hero-badge';
-      badge.textContent = member.group;
-      cell.appendChild(badge);
 
       const cap = document.createElement('div');
       cap.className = 'hero-caption';
       cap.innerHTML = `
         <div class="hero-name">${member.name}</div>
-        <div class="hero-count">+${member.count.toLocaleString()} this update</div>
+        <div class="hero-count"><span class="hero-group">${member.group}</span> +${member.count.toLocaleString()}</div>
       `;
       cell.appendChild(cap);
 
       strip.appendChild(cell);
     });
 
+    // Hover intent: a cell opens only after the pointer rests on it briefly, and the strip
+    // closes a moment after the pointer leaves, so fast sweeps don't snap cells open and shut.
+    const HOVER_OPEN_MS = 25, HOVER_CLOSE_MS = 60;
+    let openTimer = 0, closeTimer = 0, openCell = null;
+    // No zoom on hover: each photo is drawn at the scale it has in the resting cell
+    // (height-fit, top-aligned, centred horizontally) and keeps that size. Opening a cell
+    // only reveals more of the photo to the sides, and the cell widens no further than the
+    // photo actually extends - a photo with no hidden width leaves its cell as it is.
+    const REST_GROW = c => (c.classList.contains('is-lead') ? 2 : 1);
+    const OPEN_GROW = c => (c.classList.contains('is-lead') ? 2.8 : 2.4);   // upper limit
+    function geometry() {
+      const cells = Array.from(strip.children).filter(c => !c.classList.contains('is-off'));
+      const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+      const avail = strip.clientWidth - gap * (cells.length - 1);
+      const sumRest = cells.reduce((acc, x) => acc + REST_GROW(x), 0);
+      return { cells, avail, sumRest };
+    }
+    function sizeImg(img, cell, g, nw, nh) {
+      const W = nw || img.naturalWidth, H = nh || img.naturalHeight, h = cell.clientHeight;
+      if (!W || !H || !h) return;
+      g = g || geometry();
+      const w0 = g.avail * REST_GROW(cell) / g.sumRest;
+      // HERO_BLEED px past every edge: layout rounds cell widths to fractions of a pixel, and a
+      // photo sized exactly to the cell can come up a hair short and show the background.
+      let sc = Math.max((w0 + 2 * HERO_BLEED) / W, (h + 2 * HERO_BLEED) / H);
+      const f = HERO_FACE.on ? img._face : null;
+      // small face: zoom in (capped) so it reads at strip size
+      if (f && f[3] > 0 && HERO_FACE.maxZoom > 1) {
+        const faceH = f[3] * H * sc;
+        if (faceH < HERO_FACE.minFace * h) sc *= Math.min(HERO_FACE.maxZoom, HERO_FACE.minFace * h / faceH);
+      }
+      const iw = W * sc, ih = H * sc, hh = h + 2 * HERO_BLEED;
+      img.style.width = iw.toFixed(2) + 'px';
+      img.style.height = ih.toFixed(2) + 'px';
+      // vertical: put the face at HERO_FACE.y of the cell, within the photo's spare height
+      const dy = f ? Math.min(0, Math.max(hh - ih, HERO_FACE.y * hh - f[1] * ih)) : 0;
+      img.style.setProperty('--dy', dy.toFixed(2) + 'px');
+      img.style.setProperty('--zy', (h / 2 + HERO_BLEED - dy).toFixed(2) + 'px');
+      img.classList.add('is-fixed');
+      zoomTo(cell);
+    }
+    // While a cell is opening or closing, re-read its width each animation frame and set the
+    // zoom in that same frame (a ResizeObserver alone lands one frame late).
+    function followZoom(cell, ms) {
+      const until = performance.now() + ms;
+      const step = now => { zoomTo(cell); if (now < until) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+    // Zoom follows the cell's real width every frame (via ResizeObserver) instead of running
+    // its own transition, so the photo always fills the cell exactly while it widens or shrinks.
+    function zoomTo(cell) {
+      const w = cell.getBoundingClientRect().width + 2 * HERO_BLEED;   // exact, not rounded
+      cell.querySelectorAll('.hero-img.is-fixed').forEach(im => {
+        const wi = parseFloat(im.style.width);
+        im.style.setProperty('--z', wi > 0 ? Math.max(1, w / wi).toFixed(4) : '1');
+        // horizontal face centring, re-clamped to the cell's current width every frame, so an
+        // opening cell slides from "face centred" to "whole photo" without the edges showing
+        const f = HERO_FACE.on ? im._face : null;
+        const slack = Math.max(0, (wi - w) / 2);
+        const dx = f && wi > 0 ? Math.max(-slack, Math.min(slack, (0.5 - f[0]) * wi)) : 0;
+        im.style.setProperty('--dx', dx.toFixed(2) + 'px');
+      });
+    }
+    // Show as many cells as HERO_COUNTS allows for the strip's width.
+    let shownCount = -1;
+    function applyCount() {
+      const n = heroCountFor(strip.clientWidth);
+      if (n === shownCount) return;
+      shownCount = n;
+      Array.from(strip.children).forEach((c, i) => {
+        const off = i >= n;
+        c.classList.toggle('is-off', off);
+        if (!off && c._start) c._start();
+        if (off && c === openCell) setOpen(null);
+      });
+    }
+    function sizeAll() {
+      applyCount();
+      const g = geometry();
+      g.cells.forEach(c => c.querySelectorAll('.hero-img').forEach(img => sizeImg(img, c, g)));
+      if (openCell) growFor(openCell, g);
+    }
+    // Pick the flex-grow that makes the open cell exactly as wide as its visible photo
+    // (capped at OPEN_GROW). With the other cells at their resting grow summing to S,
+    // a cell with grow x gets width x / (x + S) * avail, so x = w * S / (avail - w).
+    // When the photo has less hidden width than that, the cell still opens to at least
+    // MIN_OPEN x its resting width, and the photo zooms just enough (never past ZOOM_MAX)
+    // to cover it - scaled around the middle of the part that was already showing.
+    const MIN_OPEN = 1.5, ZOOM_MAX = 1.15;
+    function growFor(c, g) {
+      g = g || geometry();
+      const img = c.querySelector('.hero-img.visible');
+      const rest = REST_GROW(c), S = g.sumRest - rest;
+      const w0 = g.avail * rest / g.sumRest;
+      const wMax = g.avail * OPEN_GROW(c) / (OPEN_GROW(c) + S);
+      const wImg = img && img.classList.contains('is-fixed') ? parseFloat(img.style.width) - 2 * HERO_BLEED : 0;
+      let w = w0;
+      if (wImg > 0) {
+        w = Math.min(wMax, Math.max(wImg, Math.min(w0 * MIN_OPEN, wImg * ZOOM_MAX)));
+        w = Math.max(w0, w);
+      }
+      const x = w >= g.avail ? rest : (w * S) / (g.avail - w);
+      c.style.setProperty('--grow', Math.max(rest, x).toFixed(3));
+    }
+    strip.addEventListener('load', e => {
+      if (e.target.classList && e.target.classList.contains('hero-img')) sizeImg(e.target, e.target.closest('.hero-cell'));
+    }, true);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => sizeAll()).observe(strip);
+      const cellRO = new ResizeObserver(entries => entries.forEach(e => zoomTo(e.target)));
+      Array.from(strip.children).forEach(c => cellRO.observe(c));
+    }
+    else window.addEventListener('resize', sizeAll);
+    sizeAll();
+
+    const setOpen = c => {
+      if (c === openCell) return;
+      if (openCell) {
+        openCell.classList.remove('is-open');
+        openCell.style.removeProperty('--grow');
+        followZoom(openCell, 900);
+      }
+      openCell = c;
+      if (c) { growFor(c); c.classList.add('is-open'); followZoom(c, 900); }
+      strip.classList.toggle('is-active', !!c);
+    };
+    if (!window.matchMedia || matchMedia('(hover: hover)').matches) {
+      strip.addEventListener('pointerover', e => {
+        const c = e.target.closest('.hero-cell'); if (!c) return;
+        clearTimeout(closeTimer); clearTimeout(openTimer);
+        openTimer = setTimeout(() => setOpen(c), openCell ? HOVER_OPEN_MS : 0);
+      });
+      strip.addEventListener('pointerleave', () => {
+        clearTimeout(openTimer);
+        closeTimer = setTimeout(() => setOpen(null), HOVER_CLOSE_MS);
+      });
+    }
+
+    // One cell at a time, sweeping left to right; paused while the pointer is on the strip.
+    // (Deliberately not gated on prefers-reduced-motion: it is a slow crossfade, not movement.)
+    if (swappers.length) {
+      let k = 0, paused = false;
+      strip.addEventListener('pointerenter', () => { paused = true; });
+      strip.addEventListener('pointerleave', () => { paused = false; });
+      setInterval(() => {
+        if (paused || document.hidden) return;
+        const live = swappers.filter(s => !s.cell.classList.contains('is-off'));
+        if (!live.length) return;
+        live[k % live.length].fn();
+        k++;
+      }, heroFx().step);
+    }
+
   } catch (e) {
     console.error('Hero build failed:', e);
-    strip.style.display = 'none';
+    (panel || strip).style.display = 'none';
   }
 }
 </script>

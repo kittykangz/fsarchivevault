@@ -2108,7 +2108,7 @@ html.dark .download-btn:hover {
   padding: 20px;
   padding-right: 72px;
   padding-bottom: 60px;
-  padding-top: 0;
+  /* padding-top: 0; */
 }
 
 #lbLens {
@@ -3471,6 +3471,84 @@ html:not(.dark) #lightbox-fav-btn:hover {
   opacity: 0;
 }
 
+/* "new since last update" indicator: gold corner bracket on the card's border,
+   floods --ni-out into the background, fills into a triangle on hover.
+   Both pieces are children of .item, so they ride the hover lift with the card.
+   overflow is opened up for new items only so the bracket + glow can leave the
+   card box (.thumb, .filename and the footer spans already clip themselves). */
+.item.new-item {
+  --ni-size: 10px;   /* leg length, measured inside the card */
+  --ni-weight: 2px;  /* line thickness */
+  --ni-out: 1px;     /* how far it floods past the border into the background */
+  --ni-len: calc(var(--ni-size) + var(--ni-out));
+  overflow: visible;
+}
+
+.item.new-item::before,
+.item.new-item::after {
+  content: "";
+  position: absolute;
+  /* card border is 0.5px, so this puts the outer corner --ni-out beyond it */
+  top: calc(-0.5px - var(--ni-out));
+  left: calc(-0.5px - var(--ni-out));
+  box-sizing: border-box;
+  width: var(--ni-len);
+  height: var(--ni-len);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* the bracket: two edges along the corner */
+.item.new-item::before {
+  border-top: var(--ni-weight) solid var(--gold);
+  border-left: var(--ni-weight) solid var(--gold);
+  opacity: 0.85;
+  filter: drop-shadow(0 0 1px rgba(15, 14, 13, 0.7))
+    drop-shadow(0 0 3px rgba(var(--gold-rgb), 0.5));
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+/* the triangle: hidden at rest, grows out of the corner on hover.
+   Drawn with a hard-stop gradient instead of clip-path so the glow
+   (drop-shadow) follows the diagonal instead of being clipped away. */
+.item.new-item::after {
+  background: linear-gradient(
+    135deg,
+    var(--gold) calc(50% - 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+  transform: scale(0);
+  transform-origin: 0 0;
+  filter: drop-shadow(0 0 1px rgba(15, 14, 13, 0.7))
+    drop-shadow(0 0 3px rgba(var(--gold-rgb), 0.5));
+  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.2s ease;
+}
+
+@media (hover: hover) {
+  .item.new-item:hover::before {
+    opacity: 1;
+    filter: drop-shadow(0 0 1px rgba(15, 14, 13, 0.7))
+      drop-shadow(0 0 6px rgba(var(--gold-rgb), 0.9));
+  }
+
+  .item.new-item:hover::after {
+    transform: scale(1);
+    filter: drop-shadow(0 0 1px rgba(15, 14, 13, 0.7))
+      drop-shadow(0 0 6px rgba(var(--gold-rgb), 0.9));
+  }
+}
+
+/* invisible hover target over the corner bracket; it carries the native title tooltip.
+   Clicks on it are forwarded to the lightbox by the gallery click handler in GEN.py. */
+.item.new-item .new-flag {
+  position: absolute;
+  top: calc(-0.5px - var(--ni-out));
+  left: calc(-0.5px - var(--ni-out));
+  width: calc(var(--ni-len) + 4px);
+  height: calc(var(--ni-len) + 4px);
+  z-index: 6;
+}
+
 .multi-badge i {
   font-size: 10px;
   opacity: 0.85;
@@ -3676,7 +3754,7 @@ html.dark .tcw-wrap {
 .ctl-stamp {
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: baseline;          /* the dot sits on the text's baseline, then lifts to the middle of the capitals */
   gap: 7px;
   margin-left: auto;
   padding-left: 18px;
@@ -3687,7 +3765,7 @@ html.dark .tcw-wrap {
   white-space: nowrap;
 }
 .ctl-stamp > * { display: flex; align-items: center; height: 14px; }
-.ctl-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--success); }
+.ctl-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--success); position: relative; top: calc((5px - 1cap) / 2); }
 .ctl-lab { text-transform: uppercase; letter-spacing: 0.08em; }
 .ctl-stamp .ctl-lab-short { display: none; }
 .ctl-date { color: var(--text-primary); }
@@ -4420,6 +4498,21 @@ html.dark .tcw-wrap {
 @media (max-width: 640px) {
   .fi-meter { display: none; }
 }
+
+/* Light mode: the pale gold has no contrast on the light glass, so the pill uses the deep gold
+   and a more solid surface. */
+html:not(.dark) .filter-indicator {
+  color: var(--gold-deep);
+  background:
+    linear-gradient(rgba(var(--gold-deep-rgb), 0.08), rgba(var(--gold-deep-rgb), 0.08)),
+    color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  border-color: rgba(var(--gold-deep-rgb), 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+html:not(.dark) .fi-meter { background: rgba(var(--gold-deep-rgb), 0.2); }
+html:not(.dark) .fi-meter i { background: var(--gold-deep); }
+html:not(.dark) .fi-reset { color: var(--gold-deep); opacity: 0.85; }
+html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); }
 
 
 

@@ -538,6 +538,19 @@ html.loading, body.loading { overflow: hidden; }
   transition: border-color 0.15s;
 }
 .cl-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; transition: opacity 0.15s; }
+.cl-thumb { position: relative; }
+.cl-thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; transition: opacity 0.15s; }
+.cl-thumb.frozen img { position: absolute; inset: 0; visibility: hidden; }
+.cl-thumb.frozen:hover img, .cl-thumb.frozen:focus-visible img { visibility: visible; }
+.cl-thumb.frozen:hover canvas, .cl-thumb.frozen:focus-visible canvas { visibility: hidden; }
+.cl-thumb.is-gif::after {
+  content: 'GIF';
+  position: absolute; right: 2px; bottom: 2px;
+  padding: 1px 3px;
+  font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: 0.08em; line-height: 1.2;
+  color: var(--gold); background: rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
 .cl-thumb:hover { border-color: var(--gold-border); }
 .cl-thumb:hover img { opacity: 1; }
 
@@ -624,4 +637,22 @@ html.loading, body.loading { overflow: hidden; }
   .cl-viewer-prev, .cl-viewer-next { top: 14px; transform: none; }
   .cl-viewer-prev { left: 14px; }
   .cl-viewer-next { left: 54px; right: auto; }
+}
+
+/* ===== Touch devices: scroll the content, not the page =====
+   On iPad/iPhone a position: fixed footer is pinned to the browser's layout viewport, which drifts
+   away from the visible area while the page itself scrolls (bars collapsing, rubber-banding,
+   zoom), so the footer ended up floating mid-page. The gallery pages never had this because the
+   page doesn't scroll there: the content scrolls inside its own box. Same here, on touch screens
+   only (desktop keeps normal page scrolling, so the wheel still works over the sidebar). */
+@media (hover: none) and (pointer: coarse) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .all {
+    height: calc(100% - 44px);              /* under the 44px topbar */
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding-bottom: 20px;                   /* the footer's height, so the last cards clear it */
+  }
 }

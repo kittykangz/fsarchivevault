@@ -183,7 +183,12 @@ document.getElementById("retryBtn").onclick = async function() {
         "Authorization": token,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ site_base: SITE_BASE.replace(/\/$/, "") })
+      body: JSON.stringify({
+        site_base: SITE_BASE.replace(/\/$/, ""),
+        // Preserve the plan the user was trying to buy (set by the checkout
+        // cancel_url); defaults to the 90-day pass server-side if absent.
+        tier: new URLSearchParams(window.location.search).get("tier") || undefined
+      })
     });
     const data = await res.json().catch(() => null);
     if (res.status === 200 && data && data.url) {
