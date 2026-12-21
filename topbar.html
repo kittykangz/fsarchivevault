@@ -162,33 +162,21 @@ html:not(.dark) .topbar-donate {
 }
 
 #status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    width: 4px;
+    height: 4px;
     background: var(--text-muted);
+    opacity: 0.9;
     flex-shrink: 0;
 }
 
 #status-dot.online {
     background: #4caf82;
-    box-shadow: 0 0 6px #4caf8288;
-    animation: pulse-green 2s ease-in-out infinite;
+    box-shadow: 0 0 2px #4caf82;
 }
 
 #status-dot.offline {
     background: #c0392b;
-    box-shadow: 0 0 6px #c0392b88;
-    animation: pulse-red 1s ease-in-out infinite;
-}
-
-@keyframes pulse-green {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0.4; }
-}
-
-@keyframes pulse-red {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0.3; }
+    box-shadow: 0 0 2px #c0392b;
 }
 
 #status-text {
@@ -1059,7 +1047,7 @@ document.getElementById("auth-entry").addEventListener("click", () => {
 
     function tick() {
 
-        if (serverUptimeMs === null) {
+        if (serverUptimeMs === null || window.lbOpen) {   // idle while the lightbox is open
             return;
         }
 
@@ -1108,15 +1096,6 @@ document.getElementById("auth-entry").addEventListener("click", () => {
         clearInterval(tickTimer);
 
         tickTimer = setInterval(tick, 50);
-
-        dot.animate([
-            { transform: 'scale(1)' },
-            { transform: 'scale(1.6)' },
-            { transform: 'scale(1)' }
-        ], {
-            duration: 250,
-            easing: 'ease-out'
-        });
     }
 
     function setOffline() {
@@ -1202,7 +1181,7 @@ document.getElementById("auth-entry").addEventListener("click", () => {
     }
 
     function glitchBurst() {
-        if (glitchRunning || document.hidden) return;
+        if (glitchRunning || document.hidden || window.lbOpen) return;
 
         const live = [];
         GLITCH_IDS.forEach(id => {
@@ -1280,6 +1259,8 @@ document.getElementById("auth-entry").addEventListener("click", () => {
 
         setInterval(() => {
 
+            if (window.lbOpen) return;
+
             clockIcon.className =
                 `ti ti-clock-hour-${hour}`;
 
@@ -1291,6 +1272,14 @@ document.getElementById("auth-entry").addEventListener("click", () => {
 
         }, 1000);      
     }
+
+    // same flicker as the item card activity lights
+    setInterval(() => {
+        if (Math.random() < 0.10) {
+            dot.style.opacity = '0.6';
+            setTimeout(() => { dot.style.opacity = ''; }, 40 + Math.random() * 80);
+        }
+    }, 220);
 
     checkStatus();
     updateClockIcon();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=0.6, minimum-scale=0.2, user-scalable=yes, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=0.7, minimum-scale=0.2, user-scalable=yes, viewport-fit=cover">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">  
   <link rel="icon" href="favicon.ico" type="image/x-icon">
 
@@ -30,7 +30,7 @@ try {
 
 <title>Home</title>
 
-<link rel="stylesheet" href="index_style.css?v=r22a01" defer>
+<link rel="stylesheet" href="index_style.css?v=r22a02" defer>
 </head>
 <body>
 <div id="page-loader">
@@ -1311,6 +1311,8 @@ function buildHomeSearch() {
   const jm = s => (I ? I.jamo(s) : s);
   const cho = s => (I ? I.choseong(s) : s);
   const koOf = en => (I ? I.ko(en) : '');
+  // lower-case + accents/dashes/punctuation stripped, on both query and names (see I18n.fold)
+  const fold = s => (I && I.fold ? I.fold(s) : String(s).toLowerCase());
   const INITIALS = /^[ㄱ-ㅎ]+$/;
 
   const item = el('div', 'st-item st-search');
@@ -1376,10 +1378,14 @@ function buildHomeSearch() {
         .filter((c, i, a) => a.indexOf(c) === i);
       return {
         g, m, ko: mKo, gKo, full, flags, href: 'MEMBERS/' + encodeURIComponent(g + '_' + m) + '.html',
-        gHay: (g + ' ' + (GROUP_LABEL[g] || '') + ' ' + jm(gKo)).toLowerCase(), gIni: cho(gKo),
+        gHay: fold(g + ' ' + (GROUP_LABEL[g] || '') + ' ' + jm(gKo)), gIni: cho(gKo),
         // the full name is searchable too ("minatozaki", "정시영")
-        mHay: (m + ' ' + jm(mKo) + ' ' + jm(full)).toLowerCase(), mIni: cho(mKo)
+        mHay: fold(m + ' ' + jm(mKo) + ' ' + jm(full)), mIni: cho(mKo)
       };
+    }).map(p => {
+      // loose-jamo copies for the English-keyboard Korean reading (see I18n.kbd)
+      if (I && I.loose) { p.gL = I.loose(p.gHay); p.mL = I.loose(p.mHay); p.gIniL = I.loose(p.gIni); p.mIniL = I.loose(p.mIni); }
+      return p;
     });
     if (window.Typer) {
       const names = [];
@@ -1405,9 +1411,14 @@ function buildHomeSearch() {
     fetch('member_counts_last.json', { cache: 'no-cache' }).then(r => r.json()).then(c => { counts = c || {}; render(); }).catch(() => {});
   }
 
+  // set when the last search only matched by reading the query as Korean typed on an English
+  // keyboard ("zkflsk" = 카리나): the loose-jamo form of each token, used by hl() to highlight
+  let kbQs = null;
+
   function search(raw) {
+    kbQs = null;
     if (raw.normalize) raw = raw.normalize('NFC');
-    const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    const tokens = fold(raw).split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
     const hit = (t, hay, ini) => hay.indexOf(jm(t)) !== -1 || (INITIALS.test(t) && ini.indexOf(t) !== -1);
     const out = [];
@@ -1419,6 +1430,18 @@ function buildHomeSearch() {
       const score = p.mHay.indexOf(q) === 0 ? 0 : p.mHay.indexOf(q) !== -1 ? 1 : 2;
       out.push({ p, score });
     });
+    // nothing matched: maybe it was Korean typed with the English layout on
+    if (!out.length && I && I.kbd && tokens.every(t => I.kbd(t))) {
+      const qs = tokens.map(t => I.kbd(t));
+      const khit = (q, hay, ini) => hay.indexOf(q) !== -1 || (INITIALS.test(q) && ini.indexOf(q) !== -1);
+      people.forEach(p => {
+        if (!p.mL) return;
+        const all = p.gL + ' ' + p.mL, ini = p.gIniL + ' ' + p.mIniL;
+        if (!qs.every(q => khit(q, all, ini))) return;
+        out.push({ p, score: p.mL.indexOf(qs[0]) === 0 ? 0 : p.mL.indexOf(qs[0]) !== -1 ? 1 : 2 });
+      });
+      if (out.length) kbQs = qs;
+    }
     out.sort((a, b) => a.score - b.score || a.p.g.localeCompare(b.p.g) || a.p.m.localeCompare(b.p.m));
     return out.map(x => x.p);
   }
@@ -1427,10 +1450,20 @@ function buildHomeSearch() {
   // tokens match the Korean names directly, so "시" lights up in "시리".
   function hl(text, cls) {
     const span = el('span', cls);
-    const toks = input.value.normalize ? input.value.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
-                                       : input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const low = text.toLowerCase(), on = new Array(text.length).fill(false);
-    toks.forEach(t => { let i = low.indexOf(t); while (t && i !== -1) { for (let j = i; j < i + t.length; j++) on[j] = true; i = low.indexOf(t, i + t.length); } });
+    const toks = fold(input.value).split(/\s+/).filter(Boolean);
+    // match on the folded text, then light up the original characters it came from
+    // (so "pham" marks "Phạm" and "jiwon" marks all of "Ji‑won", hyphen included)
+    const fm = (I && I.foldMap) ? I.foldMap(text) : { s: text.toLowerCase(), own: Array.from(text, (_, i) => i) };
+    const low = fm.s, on = new Array(text.length).fill(false);
+    toks.forEach(t => {
+      let i = low.indexOf(t);
+      while (t && i !== -1) {
+        for (let j = fm.own[i]; j <= fm.own[i + t.length - 1]; j++) on[j] = true;
+        i = low.indexOf(t, i + t.length);
+      }
+    });
+    // English-keyboard Korean: light up the Korean syllables the keystrokes cover
+    if (kbQs && I && I.hanMatch) kbQs.forEach(q => I.hanMatch(text, q).forEach((v, i) => { if (v) on[i] = true; }));
     let i = 0;
     while (i < text.length) {
       let j = i; while (j < text.length && on[j] === on[i]) j++;
@@ -2378,6 +2411,14 @@ function buildStatStrip() {
       }
     }
     strip.appendChild(l);
+    // same flicker as the item card activity lights
+    const liveDot = l.querySelector('.st-live');
+    setInterval(() => {
+      if (Math.random() < 0.10) {
+        liveDot.style.opacity = '0.6';
+        setTimeout(() => { liveDot.style.opacity = ''; }, 40 + Math.random() * 80);
+      }
+    }, 220);
 
     /* --- Members / groups: plain counts --- */
     const countItem = (label, n, key, cls) => {

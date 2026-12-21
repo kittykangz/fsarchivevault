@@ -943,7 +943,7 @@ html.dark .sb-theme__sun {
     var i = 0;
     el.dataset.spin = frames[0];
     setInterval(function () {
-      if (document.hidden) return;
+      if (document.hidden || window.lbOpen) return;   // idle while the lightbox is open
       i = (i + 1) % frames.length;
       el.dataset.spin = frames[i];
     }, speed);
@@ -1137,12 +1137,13 @@ html.dark .sb-theme__sun {
   function jm(s) { return I ? I.jamo(s) : s; }
   function cho(s) { return I ? I.choseong(s) : s; }
   function koOf(en) { return I ? I.ko(en) : ''; }
+  function fold(s) { return I && I.fold ? I.fold(s) : String(s).toLowerCase(); }
   var INITIALS = /^[ㄱ-ㅎ]+$/;
 
   function applyFilter() {
     var raw = input.value;
     if (raw.normalize) raw = raw.normalize('NFC');
-    var tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    var tokens = fold(raw).split(/\s+/).filter(Boolean);   // accents / dashes / punctuation ignored
     var filtering = tokens.length > 0;
     sb.classList.toggle('is-filtering', filtering);
 
@@ -1150,28 +1151,49 @@ html.dark .sb-theme__sun {
       return hay.indexOf(jm(t)) !== -1 || (INITIALS.test(t) && ini.indexOf(t) !== -1);
     }
 
-    var anyGroup = false;
-    groups.forEach(function (g) {
-      var gEn = g.dataset.group;
-      var gKo = koOf(gEn);
-      var gHay = (gEn + ' ' + jm(gKo)).toLowerCase();
-      var gIni = cho(gKo);
-      var groupHit = tokens.every(function (t) { return hit(t, gHay, gIni); });
-      var anyMember = false;
+    // Match test for one pass. kb = read the query as Korean typed on an English keyboard
+    // ("zkflsk" -> ㅋㅏㄹㅣㄴㅏ) and compare in loose jamo; nothing is converted to syllables.
+    function matcher(kb) {
+      var qs = kb ? tokens.map(I.kbd) : null;
+      return function (hay, ini) {
+        if (!kb) return tokens.every(function (t) { return hit(t, hay, ini); });
+        hay = I.loose(hay); ini = I.loose(ini);
+        return qs.every(function (q) { return hay.indexOf(q) !== -1 || (INITIALS.test(q) && ini.indexOf(q) !== -1); });
+      };
+    }
 
-      Array.prototype.forEach.call(g.querySelectorAll('.sb-member'), function (li) {
-        var mEn = enText(li);
-        var mKo = koOf(mEn);
-        var hay = (gEn + ' ' + jm(gKo) + ' ' + mEn + ' ' + jm(mKo)).toLowerCase();
-        var ini = cho(gKo) + ' ' + cho(mKo);
-        var show = !filtering || groupHit || tokens.every(function (t) { return hit(t, hay, ini); });
-        li.hidden = !show;
-        anyMember = anyMember || show;
+    function pass(kb) {
+      var match = matcher(kb);
+      var anyGroup = false;
+      groups.forEach(function (g) {
+        var gEn = g.dataset.group;
+        var gKo = koOf(gEn);
+        var gHay = fold(gEn + ' ' + jm(gKo));
+        var gIni = cho(gKo);
+        var groupHit = match(gHay, gIni);
+        var anyMember = false;
+
+        Array.prototype.forEach.call(g.querySelectorAll('.sb-member'), function (li) {
+          var mEn = enText(li);
+          var mKo = koOf(mEn);
+          var hay = fold(gEn + ' ' + jm(gKo) + ' ' + mEn + ' ' + jm(mKo));
+          var ini = cho(gKo) + ' ' + cho(mKo);
+          var show = !filtering || groupHit || match(hay, ini);
+          li.hidden = !show;
+          anyMember = anyMember || show;
+        });
+
+        g.hidden = filtering && !anyMember;
+        anyGroup = anyGroup || !g.hidden;
       });
+      return anyGroup;
+    }
 
-      g.hidden = filtering && !anyMember;
-      anyGroup = anyGroup || !g.hidden;
-    });
+    var anyGroup = pass(false);
+    // nothing matched: maybe it was Korean typed with the English layout on
+    if (filtering && !anyGroup && I && I.kbd && tokens.every(function (t) { return I.kbd(t); })) {
+      anyGroup = pass(true);
+    }
 
     empty.hidden = anyGroup;
     setActive(filtering ? 0 : -1);

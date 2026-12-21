@@ -1,9 +1,27 @@
+261220 – Updated lookup page, and other small additions
+
+### Lookup
+
+* Polished the lookup page and added korean translations.
+
+### Gallery pages
+
+* Paused all background animations while the lightbox is open, significantly reducing gpu usage.
+* Reworked the zoom lens to simulate glass better.
+* Added a subtle blur/dim mask animation on lightbox open, highlighting the current member using face data.
+* Added a new animation for translating captions.
+
+### Searches
+
+* Improved search results by adding dubeolsik handling and normalizing or removing special characters.
+
 261208 – Redesigned homepage, new similarity search page, and other improvements
 ![index before](261208/before.webp)
 ![index after](261208/after.webp)
 ![vertical centering](261208/a2olite_portrait_focus.webp)
-![new indicator chip](261208/new_ind.gif)
 ![similarity search page](261208/simil_page.webp)
+![new indicator chip](261208/new_ind.gif)
+
 
 ### Homepage
 

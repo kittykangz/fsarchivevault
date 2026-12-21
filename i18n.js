@@ -13,7 +13,7 @@
  * Translated text is wrapped in <span class="i18n-ko"> (that is what gets the Korean font and size, see
  * KO_SCALE / KO_FONT below), and its parent element gets a data-ko attribute. Both are removed in English mode.
  *
- * Public API: window.I18n = { lang, set(l), toggle(), ko(name), tr(str), original(el), jamo(s), choseong(s), groups, members }
+ * Public API: window.I18n = { lang, set(l), toggle(), ko(name), tr(str), original(el), jamo(s), choseong(s), loose(s), kbd(s), hanMatch(text, q), fold(s), foldMap(s), groups, members }
  * Event: document 'lang-change' (detail: 'en' | 'ko').
  */
 (function () {
@@ -288,7 +288,36 @@
     'Thanks for your feedback!': '의견 감사합니다!', 'Failed to send feedback.': '의견을 보내지 못했습니다.',
     'Error: could not send feedback.': '오류: 의견을 보내지 못했습니다.',
     "Couldn't start checkout. Please try again in a moment.": '결제를 시작하지 못했습니다. 잠시 후 다시 시도하세요.',
-    "Couldn't generate a recovery code. Please try again.": '복구 코드를 생성하지 못했습니다. 다시 시도하세요.'
+    "Couldn't generate a recovery code. Please try again.": '복구 코드를 생성하지 못했습니다. 다시 시도하세요.',
+
+    // image lookup page
+    'Image Lookup': '이미지 검색',
+    'Upload an image to find similar images in the archive.': '이미지를 업로드해 아카이브에서 비슷한 이미지를 찾아보세요.',
+    'Drop, paste or click to browse': '끌어놓기, 붙여넣기 또는 클릭하여 선택',
+    'click, drop or paste to replace': '클릭, 끌어놓기 또는 붙여넣기로 교체',
+    'image': '이미지',
+    'Clear': '지우기',
+    '> type a name to choose a member': '> 이름을 입력해 멤버 선택',
+    'best match': '가장 유사한 결과',
+    'score': '유사도',
+    'Similarity score': '유사도 점수',
+    'strong': '높음',
+    'weak': '낮음',
+    'low similarity · this date may not belong to your image': '유사도가 낮습니다 · 이 날짜는 내 이미지와 맞지 않을 수 있습니다',
+    'No matches. It may not be in the archive, or it differs too much from anything stored.': '일치하는 항목이 없습니다. 아카이브에 없거나 저장된 이미지와 너무 다를 수 있습니다.',
+    'Previous': '이전',
+    'awaiting image': '이미지 대기 중',
+    'pick an image first': '먼저 이미지를 선택하세요',
+    'rate limited · wait a moment and retry': '요청이 너무 많습니다 · 잠시 후 다시 시도하세요',
+    'image too large': '이미지가 너무 큽니다',
+    'image too large (20 MB max)': '이미지가 너무 큽니다 (최대 20MB)',
+    'no index for this member yet': '이 멤버의 색인이 아직 없습니다',
+    'server could not read the image': '서버가 이미지를 읽지 못했습니다',
+    'server error · try again': '서버 오류 · 다시 시도하세요',
+    'cannot reach the server': '서버에 연결할 수 없습니다',
+    'could not load the member roster': '멤버 목록을 불러오지 못했습니다',
+    'not an image file': '이미지 파일이 아닙니다',
+    'could not process that image': '이미지를 처리하지 못했습니다'
   };
 
   var LOOKUP = {};
@@ -300,6 +329,11 @@
   var UNIT = { year: '년', month: '개월', week: '주', day: '일', hour: '시간', minute: '분' };
 
   var PATTERNS = [
+    [/^([\d,]+) matches in ([\d.]+)s$/, function (m) { return '일치 ' + m[1] + '건 · ' + m[2] + '초'; }],
+    [/^0 matches \u00b7 ([\d.]+)s$/, function (m) { return '일치 0건 · ' + m[1] + '초'; }],
+    [/^querying (.+) \/ (.+)$/, function (m) { return '조회 중 ' + tn(m[1]) + ' / ' + tn(m[2]); }],
+    [/^load more \u00b7 ([\d,]+) left$/, function (m) { return '더 보기 · ' + m[1] + '개 남음'; }],
+    [/^([\d,]+) indexed$/, function (m) { return '색인 ' + m[1] + '장'; }],
     [/^Image ([\d,]+) of ([\d,]+)$/, function (m) { return '이미지 ' + m[1] + ' / ' + m[2]; }],
     [/^Download failed \(HTTP (\d+)\)\.$/, function (m) { return '다운로드 실패 (HTTP ' + m[1] + ').'; }],
     [/^(\d{4}-\d{2}) \u00b7 All$/, function (m) { return m[1] + ' \u00b7 전체'; }],
@@ -537,6 +571,76 @@
     return out;
   }
 
+  /* Korean 2-set (dubeolsik) keyboard support. "zkflsk" is 카리나 typed on an English layout.
+     Nothing is converted to syllables: query and names are both reduced to a "loose" jamo string
+     and compared as plain substrings.
+       - compound vowels / final clusters are split into the keys that type them (ㅘ -> ㅗㅏ, ㄳ -> ㄱㅅ),
+         so it doesn't matter how the keystrokes would have grouped into syllables
+       - tense consonants are folded to plain ones (ㄲ -> ㄱ, ㅒ -> ㅐ), so shift / auto-capitalise is harmless */
+  var KEYS = { q:'ㅂ', w:'ㅈ', e:'ㄷ', r:'ㄱ', t:'ㅅ', y:'ㅛ', u:'ㅕ', i:'ㅑ', o:'ㅐ', p:'ㅔ',
+               a:'ㅁ', s:'ㄴ', d:'ㅇ', f:'ㄹ', g:'ㅎ', h:'ㅗ', j:'ㅓ', k:'ㅏ', l:'ㅣ',
+               z:'ㅋ', x:'ㅌ', c:'ㅊ', v:'ㅍ', b:'ㅠ', n:'ㅜ', m:'ㅡ' };
+  var LOOSE = { 'ㅘ':'ㅗㅏ', 'ㅙ':'ㅗㅐ', 'ㅚ':'ㅗㅣ', 'ㅝ':'ㅜㅓ', 'ㅞ':'ㅜㅔ', 'ㅟ':'ㅜㅣ', 'ㅢ':'ㅡㅣ',
+                'ㄳ':'ㄱㅅ', 'ㄵ':'ㄴㅈ', 'ㄶ':'ㄴㅎ', 'ㄺ':'ㄹㄱ', 'ㄻ':'ㄹㅁ', 'ㄼ':'ㄹㅂ', 'ㄽ':'ㄹㅅ',
+                'ㄾ':'ㄹㅌ', 'ㄿ':'ㄹㅍ', 'ㅀ':'ㄹㅎ', 'ㅄ':'ㅂㅅ',
+                'ㄲ':'ㄱ', 'ㄸ':'ㄷ', 'ㅃ':'ㅂ', 'ㅆ':'ㅅ', 'ㅉ':'ㅈ', 'ㅒ':'ㅐ', 'ㅖ':'ㅔ' };
+  /* any text -> loose jamo ("카리나" -> "ㅋㅏㄹㅣㄴㅏ"); non-Hangul passes through untouched */
+  function loose(s) {
+    s = jamo(s);
+    var out = '';
+    for (var i = 0; i < s.length; i++) out += LOOSE[s.charAt(i)] || s.charAt(i);
+    return out;
+  }
+  /* English-layout keystrokes -> loose jamo ("zkflsk" -> "ㅋㅏㄹㅣㄴㅏ"); '' if not plain letters */
+  function kbd(s) {
+    s = String(s == null ? '' : s).toLowerCase();
+    if (!/^[a-z]+$/.test(s)) return '';
+    var out = '';
+    for (var i = 0; i < s.length; i++) out += KEYS[s.charAt(i)];
+    return loose(out);
+  }
+  /* which characters of `text` does the loose-jamo query q cover? (array of booleans, one per char).
+     A half-covered syllable counts, like an IME showing "칼" while 카리 is being typed. */
+  function hanMatch(text, q) {
+    text = String(text == null ? '' : text);
+    var on = new Array(text.length).fill(false);
+    if (!q) return on;
+    var flat = '', owner = [];
+    for (var i = 0; i < text.length; i++) {
+      var seg = loose(text.charAt(i));
+      for (var j = 0; j < seg.length; j++) owner.push(i);
+      flat += seg;
+    }
+    var at = flat.indexOf(q);
+    while (at !== -1) {
+      for (var k = at; k < at + q.length; k++) on[owner[k]] = true;
+      at = flat.indexOf(q, at + q.length);
+    }
+    return on;
+  }
+
+  /* Search folding: lower-case, strip accents ("Phạm Ngọc Hân" -> "pham ngoc han"), and drop everything that
+     isn't a letter, digit or space (hyphens incl. the non-breaking U+2011 in the names, dots, parentheses).
+     Hangul, kana and kanji are letters, so they pass through unchanged. Apply it to both the query and the
+     searchable text and "ji-won", "jiwon" and "Park Ji‑won" all meet in the middle. */
+  var MARKS = /[\u0300-\u036f]/g;
+  var EXTRA = { 'đ': 'd', 'ł': 'l', 'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe' };
+  /* same as fold(), but also returns, for every char of the folded string, the index of the char it came
+     from in the original text, so a match can be highlighted there: { s: folded, own: [origIndex...] } */
+  function foldMap(text) {
+    text = String(text == null ? '' : text);
+    var out = '', own = [];
+    for (var i = 0; i < text.length; i++) {
+      var f = text.charAt(i).toLowerCase().normalize('NFD').replace(MARKS, '').normalize('NFC');
+      if (EXTRA.hasOwnProperty(f)) f = EXTRA[f];
+      if (!f || !/^[\p{L}\p{N}\s]+$/u.test(f)) continue;
+      for (var j = 0; j < f.length; j++) own.push(i);
+      out += f;
+    }
+    return { s: out, own: own };
+  }
+  function fold(s) { return foldMap(s).s; }
+
   function koName(en) { return NAMES[String(en).trim().toUpperCase()] || ''; }
 
   function tr(str) {
@@ -631,6 +735,11 @@
     original: original,
     jamo: jamo,
     choseong: choseong,
+    loose: loose,
+    kbd: kbd,
+    hanMatch: hanMatch,
+    fold: fold,
+    foldMap: foldMap,
     groups: GROUPS,
     members: MEMBERS
   };

@@ -3765,7 +3765,7 @@ html.dark .tcw-wrap {
   white-space: nowrap;
 }
 .ctl-stamp > * { display: flex; align-items: center; height: 14px; }
-.ctl-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--success); position: relative; top: calc((5px - 1cap) / 2); }
+.ctl-dot { width: 4px; height: 4px; background: var(--fresh, var(--success)); opacity: 0.9; box-shadow: 0 0 2px var(--fresh, var(--success)); position: relative; top: calc((4px - 1cap) / 2); }
 .ctl-lab { text-transform: uppercase; letter-spacing: 0.08em; }
 .ctl-stamp .ctl-lab-short { display: none; }
 .ctl-date { color: var(--text-primary); }
@@ -3839,6 +3839,15 @@ html.dark .tcw-wrap {
 .lb-translate-time.visible {
   opacity: 1;
 }
+/* glitch-fx.js morph()/hold() on the caption (Translate / Show original): only the looks live here.
+   Same looks as the header's .hid-ch. */
+.gfx-morph .gfx-ch.lk-off     { opacity: 0; }
+.gfx-morph .gfx-ch.lk-ghost   { color: var(--gold); opacity: 0.2; }
+.gfx-morph .gfx-ch.lk-dim     { color: var(--gold); opacity: 0.55; }
+.gfx-morph .gfx-ch.lk-bright  { color: var(--gold); opacity: 1; text-shadow: 0 0 6px color-mix(in srgb, var(--gold) 55%, transparent); }
+.gfx-morph .gfx-ch.lk-outline { color: transparent; opacity: 0.9; -webkit-text-stroke: 0.6px var(--gold); }
+.gfx-morph .gfx-ch.lk-block   { background: var(--gold); color: var(--bg, #0f0e0d); opacity: 0.9; }
+
 .lb-tweet-caption-wrap {
   position: relative;
 }
@@ -3881,6 +3890,13 @@ html.dark .tcw-wrap {
 .lb-tweet-caption-wrap.overflowing .lb-caption-scroll-hint {
   opacity: 1;
   /* transition: opacity 0.2s; */
+}
+
+/* Translate / Show original: the fade and the chevron ease in or out with the swap. lbCaptionFx puts
+   .caption-fading on the wrap for the length of one swap only, so everywhere else they still switch instantly. */
+.lb-tweet-caption-wrap.caption-fading::after,
+.lb-tweet-caption-wrap.caption-fading .lb-caption-scroll-hint {
+  transition: opacity 0.4s ease;
 }
 
 .filter-panel {
@@ -6514,4 +6530,34 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
 .lb-ft-member.has-face.hot {
   color: var(--c, var(--gold));
   border-color: rgba(var(--cr, var(--gold-rgb)), 0.6);
+}
+
+/* Lightbox open cue (see lbSpotPlay in GEN.py): faint dim + soft blur outside a circle around the face,
+   fading out. --cx/--cy (face centre, px) and --r0/--r1 (clear core / fully dimmed radius, px) are set from JS. */
+#lbSpot {
+  --dim: 0.30;
+  --blur: 1.5px;
+  --cx: 50%; --cy: 50%; --r0: 0px; --r1: 0px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(0, 0, 0, var(--dim));
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+  -webkit-mask-image: radial-gradient(circle at var(--cx) var(--cy), transparent var(--r0), #000 var(--r1));
+  mask-image: radial-gradient(circle at var(--cx) var(--cy), transparent var(--r0), #000 var(--r1));
+}
+
+#lbSpot.on {
+  animation: lb-spot 2000ms ease-out both;
+}
+
+@keyframes lb-spot {
+  0%, 18% { opacity: 1; }
+  100% { opacity: 0; }
 }

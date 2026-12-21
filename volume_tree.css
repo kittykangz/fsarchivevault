@@ -205,7 +205,7 @@ body {
   letter-spacing: 0.08em;
   color: var(--gold);
 }
-.vt-gdot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, transparent); align-self: center; flex: none; }
+.vt-gdot { width: 6px; height: 6px; border-radius: 0; background: var(--c, transparent); align-self: center; flex: none; }
 .vt-group-name { flex: 1; min-width: 0; }
 .vt-group-total { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0; color: var(--text-secondary); }
 
@@ -226,7 +226,7 @@ body {
 }
 .vt-row:hover { background: var(--gold-bg); }
 
-.vt-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, transparent); }
+.vt-dot { width: 6px; height: 6px; border-radius: 0; background: var(--c, transparent); }
 
 a.member-link {
   color: var(--text-primary);

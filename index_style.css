@@ -352,17 +352,17 @@ html.dark .button-link:hover {
 }
 .st-stamp { --fresh: var(--success); }
 .st-live {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 4px;
+  height: 4px;
   background: var(--fresh);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fresh) 22%, transparent), 0 0 8px color-mix(in srgb, var(--fresh) 55%, transparent);
+  opacity: 0.9;
+  box-shadow: 0 0 2px var(--fresh);
 }
 .st-cadence { margin-top: 5px; color: var(--text-muted); }
 /* Sit the dot on the text baseline and lift it to half the digit height, so it lines up with
    the numbers rather than with the line box (DM Mono's ascent is taller than its descent). */
 .st-stamp .st-sub { align-items: baseline; }
-.st-stamp .st-live { flex: none; position: relative; top: calc(3px - 0.37em); }
+.st-stamp .st-live { flex: none; position: relative; top: calc(2px - 0.37em); }
 
 /* Glitch characters (glitch-fx.js) - same looks as the member page header */
 .gfx-ch { display: inline-block; white-space: pre; text-align: center; }

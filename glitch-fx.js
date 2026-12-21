@@ -9,6 +9,13 @@
     GlitchFX.burst(elements, opts)    periodic: a few random characters flicker, then restore.
     GlitchFX.roll(digits, opts)       odometer startup: digit spans roll and lock left to right.
     GlitchFX.rollGlitch(digits, opts) odometer periodic: one or two digits reroll briefly.
+    GlitchFX.morph(el, text, opts)    swaps the element's text for `text`, character k of the old text becoming
+                                      character k of the new one (extras appear / scramble away at the end). Starts in the
+                                      exact old layout, ends in the new one, never reflows, and the box height follows
+                                      smoothly. opts.reverse sweeps last-to-first. Returns a Promise with .cancel() (snaps
+                                      to the new text). Element must be text-only and visible.
+    GlitchFX.hold(el, opts)           flickers a few characters while you wait; returns {stop(), active}. stop() restores
+                                      the text exactly; follow it with morph() in the same tick.
     GlitchFX.every(fn, first, every)  calls fn after `first` ms, then every `every` ms ([min,max]),
                                       skipping while the tab is hidden.
     GlitchFX.defaults                 the default options of each effect (change them here).
@@ -304,6 +311,274 @@
     }));
   }
 
+  /* ============================================================================================
+     morph / hold — swap one text for another, in place, character by character.
+     Character k of the old text becomes character k of the new text. Extra characters of a longer new
+     text appear at the end; extra characters of a longer old text scramble away at the end.
+     `reverse: true` runs the sweep from the last character back to the first.
+
+     The element holds the NEW text as its real text from the first frame (made transparent) and what you
+     see are absolutely positioned characters laid over it, so nothing in the page ever reflows. Both
+     layouts are measured up front: every character starts exactly where it is in the OLD layout and, when
+     the sweep reaches it, scrambles at its place in the NEW layout and locks. The box follows the lowest
+     visible character (CSS transition), so it grows and shrinks smoothly and never clips anything shown.
+     Added later than the effects above; shares only their helpers (R, wpick, merge, scr, lockGlow)
+     and the `busy` guard. Nothing above was changed.
+     ============================================================================================ */
+  DEFAULTS.morph = {
+    reverse: false,             // true: start at the last character and sweep back to the first
+    scramble: [220, 420],       // ms each changing character spends scrambling before it locks
+    base: 400, perChar: 4,      // the sweep takes base + perChar * (changed characters) ms ...
+    min: 500, max: 1200,        // ... clamped to this range, so long texts don't drag
+    jitter: [0, 160],           // extra random delay per character: the sweep front is ragged
+    step: [60, 120],            // ms between glyph/look changes of one character
+    looks: {                    // by how much of its scramble time is left (same looks as decode)
+      early: { off: 3, ghost: 3, outline: 3, dim: 3, bright: 1 },
+      mid:   { ghost: 1, outline: 2, dim: 4, bright: 3 },
+      late:  { dim: 1, bright: 4, block: 3 }
+    },
+    flash: 420,                 // afterglow once a character locks (0 = none)
+    glow: 'var(--gold)',
+    height: 240                 // ms: how smoothly the box follows the text height (0 = off)
+  };
+  DEFAULTS.hold = {             // a light flicker while waiting (e.g. for a translation to arrive)
+    max: 4,                     // characters flickering at once
+    rate: 0.6,                  // chance per tick that another one starts
+    length: [100, 380],
+    step: 60,
+    every: 40,
+    looks: { off: 1, outline: 2, bright: 3, block: 2 }
+  };
+
+  var LIVE_M = /[A-Za-z0-9\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;   // letters/digits incl. kana, kanji, hangul
+  var WS = /\s/;
+  var running = new WeakMap();      // element -> the morph or hold currently on it
+
+  /* like scr(), but kana and kanji scramble too (scr() only knows Latin, digits and Hangul) */
+  function scrM(ch) {
+    var c = ch.codePointAt(0);
+    if (c >= 0x3041 && c <= 0x30FF) return String.fromCharCode((c <= 0x309F ? 0x3041 : 0x30A1) + Math.floor(Math.random() * 86));
+    if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF)) return String.fromCharCode(0x4E00 + Math.floor(Math.random() * 0x1500));
+    return scr(ch);
+  }
+
+  /* Put `text` into `el` as its real text and return, per code point, its box in the element's scrollable
+     area ({x, y, w, h}), or null where nothing is drawn (collapsed spaces, nothing to measure). */
+  function boxesOf(el, text, cps) {
+    el.textContent = text;
+    var node = el.firstChild, out = [], off = 0, i;
+    if (!node) return cps.map(function () { return null; });
+    var r = document.createRange(), eb = el.getBoundingClientRect();
+    var ox = eb.left + el.clientLeft - el.scrollLeft, oy = eb.top + el.clientTop - el.scrollTop;
+    for (i = 0; i < cps.length; i++) {
+      r.setStart(node, off); r.setEnd(node, off + cps[i].length); off += cps[i].length;
+      var b = r.getBoundingClientRect();
+      out.push(b.height > 0 ? { x: b.left - ox, y: b.top - oy, w: b.width, h: b.height } : null);
+    }
+    return out;
+  }
+
+  function place(sp, bx) {
+    sp.style.left = bx.x + 'px'; sp.style.top = bx.y + 'px';
+    sp.style.width = bx.w + 'px'; sp.style.height = bx.h + 'px'; sp.style.lineHeight = bx.h + 'px';
+  }
+  function newSpan(bx, text) {
+    var sp = document.createElement('span');
+    sp.className = 'gfx-ch';
+    sp.style.cssText = 'position:absolute;white-space:pre;text-align:left';
+    if (bx) place(sp, bx);
+    sp.textContent = text;
+    return sp;
+  }
+  /* Make the element's own text invisible (it stays as the real text and keeps the layout) and return an
+     empty absolutely positioned layer for the visible characters. */
+  function startLayer(el, color) {
+    var pos = getComputedStyle(el).position;
+    if (pos !== 'absolute' && pos !== 'fixed' && pos !== 'sticky' && pos !== 'relative') el.style.position = 'relative';
+    el.style.color = 'transparent';
+    el.style.overflow = 'hidden';
+    var layer = document.createElement('span');
+    layer.className = 'gfx-run gfx-morph';
+    layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:' + color;
+    el.appendChild(layer);
+    return layer;
+  }
+
+  function usable(el) {
+    return !!(el && el.isConnected && !busy.has(el) && !el.children.length && el.getClientRects().length);
+  }
+
+  /* GlitchFX.morph(el, newText, opts) -> Promise (resolves when done) with .cancel() that snaps to newText. */
+  function morph(el, toText, opts) {
+    var o = merge(DEFAULTS.morph, opts);
+    toText = String(toText == null ? '' : toText);
+    var prevRun = el ? running.get(el) : null;
+    if (prevRun) prevRun.cancel();
+    var snap = function () {
+      if (el) el.textContent = toText;
+      var p = Promise.resolve(); p.cancel = function () {}; return p;
+    };
+    if (!usable(el)) return snap();
+    var from = el.textContent;
+    if (from === toText) return snap();
+
+    var a = Array.from(from), b = Array.from(toText), n = Math.max(a.length, b.length), k, slots = [];
+    var cs = getComputedStyle(el), color = cs.color, prevStyle = el.getAttribute('style'), st = el.scrollTop;
+    var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    var off = cs.boxSizing === 'border-box' ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : -(padT + padB);
+    var h0 = parseFloat(cs.height);
+    var boxOld = boxesOf(el, from, a), pbOld = el.scrollHeight;     // the old layout, as it is right now
+    var boxNew = boxesOf(el, toText, b), pbNew = el.scrollHeight;   // the new one; its text stays in the element
+    function lastY(bx) { var y = -1; bx.forEach(function (q) { if (q && q.y > y) y = q.y; }); return y; }
+    var yo = lastY(boxOld), yn = lastY(boxNew);
+    var DO = yo >= 0 ? pbOld - padB - yo : 0, DN = yn >= 0 ? pbNew - padB - yn : 0;   // line box bottom below a glyph box's top
+
+    var layer = startLayer(el, color);
+    for (k = 0; k < n; k++) {
+      var f = k < a.length ? a[k] : null, t = k < b.length ? b[k] : null;
+      var bo = f != null ? boxOld[k] : null, bn = t != null ? boxNew[k] : null;
+      var s = { f: f, t: t, bo: bo, bn: bn, tv: bn ? t : null, sp: null };
+      s.blank = (f == null || WS.test(f)) && (t == null || WS.test(t));
+      s.stay = f === t && ((!bo && !bn) || (bo && bn && Math.abs(bo.x - bn.x) < 0.5 && Math.abs(bo.y - bn.y) < 0.5));
+      s.state = s.stay ? 2 : 0;
+      if (!s.blank && (bo || bn)) {
+        s.sp = newSpan(bo || bn, s.stay ? t : (f != null && bo ? f : ''));
+        layer.appendChild(s.sp);
+      }
+      slots.push(s);
+    }
+    var changing = slots.filter(function (s) { return !s.stay; });
+    busy.add(el);
+    var heightOn = o.height > 0 && isFinite(h0), lastH = h0;
+    if (heightOn) {
+      el.style.height = h0 + 'px';                      // exactly the old height; follows the text from here on
+      void el.offsetHeight;
+      el.style.transition = 'height ' + o.height + 'ms ease';
+    }
+    el.scrollTop = st;
+
+    var t0 = performance.now(), m = changing.length, end = 0;
+    var total = Math.min(o.max, Math.max(o.min, o.base + o.perChar * m));
+    changing.forEach(function (s, i) {
+      var pos = o.reverse ? m - 1 - i : i;              // sweep order: first to last, or last to first
+      s.D = R(o.scramble);
+      s.startAt = t0 + (pos / m) * total + R(o.jitter);
+      s.lockAt = s.startAt + s.D;
+      s.glow = false; s.nextAt = 0; s.color = color;
+      s.scrFrom = s.tv != null && LIVE_M.test(s.tv) ? s.tv : (s.f != null && LIVE_M.test(s.f) ? s.f : null);
+      end = Math.max(end, s.lockAt);
+    });
+    function bottomOf(s) {                              // where the line holding this character currently ends
+      if (s.state === 0) return s.bo ? s.bo.y + DO : 0;
+      if (s.state === 1) return s.bn ? s.bn.y + DN : (s.bo ? s.bo.y + DO : 0);
+      return s.bn ? s.bn.y + DN : 0;
+    }
+    function followHeight() {
+      if (!heightOn) return;
+      var mb = 0;
+      slots.forEach(function (s) { var q = bottomOf(s); if (q > mb) mb = q; });
+      var P = Math.min(Math.max(mb + padB, padT + padB, Math.min(pbOld, pbNew)), Math.max(pbOld, pbNew));   // never below the smaller or above the larger of the two
+      var hh = P + off;
+      if (Math.abs(hh - lastH) >= 1) { el.style.height = hh + 'px'; lastH = hh; }
+    }
+
+    var finished = false, resolveFn, iv = null, handle = { cancel: function () { finish(); } };
+    var p = new Promise(function (res) { resolveFn = res; });
+    p.cancel = handle.cancel;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearInterval(iv);
+      if (layer.parentNode === el) {                    // someone else replaced the text meanwhile: leave it alone
+        el.textContent = toText;
+        if (prevStyle == null) el.removeAttribute('style'); else el.setAttribute('style', prevStyle);
+      }
+      busy.delete(el);
+      if (running.get(el) === handle) running.delete(el);
+      resolveFn();
+    }
+    running.set(el, handle);
+    if (!m) { finish(); return p; }
+    iv = setInterval(function () {
+      var now = performance.now(), active = false;
+      changing.forEach(function (s) {
+        if (s.state === 0 && now >= s.startAt) {
+          s.state = 1;
+          if (s.sp && s.bn) place(s.sp, s.bn);          // from here on it lives at its place in the new layout
+        }
+        if (s.state === 1) {
+          if (now >= s.lockAt) {
+            if (s.sp) { s.sp.textContent = s.tv != null ? s.tv : ''; s.sp.className = 'gfx-ch'; }
+            s.state = 2;
+            s.glow = !!s.sp && s.tv != null && o.flash > 0;
+          } else if (s.sp && s.scrFrom && now >= s.nextAt) {
+            var left = (s.lockAt - now) / s.D;
+            s.sp.textContent = scrM(s.scrFrom);
+            s.sp.className = 'gfx-ch lk-' + wpick(o.looks[left > 0.6 ? 'early' : left > 0.3 ? 'mid' : 'late']);
+            s.nextAt = now + R(o.step);
+          }
+        }
+        if (s.state === 2 && s.glow) s.glow = lockGlow(s, now - s.lockAt, o.flash, o.glow);
+        if (s.state < 2 || s.glow) active = true;
+      });
+      followHeight();
+      if (!active || now > end + o.flash + 1500) finish();
+    }, 30);
+    return p;
+  }
+
+  /* GlitchFX.hold(el, opts) -> { stop(), active }. Flickers a few characters of the current text until stop()
+     (which puts the text back exactly as it was). Call stop() and then morph() in the same tick: no visible gap. */
+  function hold(el, opts) {
+    var o = merge(DEFAULTS.hold, opts), none = { stop: function () {}, active: false };
+    var prevRun = el ? running.get(el) : null;
+    if (prevRun) prevRun.cancel();
+    if (!usable(el)) return none;
+    var text = el.textContent, cps = Array.from(text);
+    var slots = cps.map(function (c) { return { f: c, t: c, anim: false }; });
+    var color = getComputedStyle(el).color, prevStyle = el.getAttribute('style'), st = el.scrollTop;
+    var boxes = boxesOf(el, text, cps);
+    var layer = startLayer(el, color);
+    slots.forEach(function (s, k) {
+      if (boxes[k] && !WS.test(s.f)) { s.sp = newSpan(boxes[k], s.f); layer.appendChild(s.sp); }
+    });
+    el.scrollTop = st;
+    var pool = slots.filter(function (s) { return s.sp && LIVE_M.test(s.f); });
+    if (!pool.length) { el.textContent = text; if (prevStyle == null) el.removeAttribute('style'); else el.setAttribute('style', prevStyle); return none; }
+    busy.add(el);
+    var act = [], iv = null, stopped = false;
+    var handle = { active: true, stop: function () {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(iv);
+      if (layer.parentNode === el) {
+        el.textContent = text;
+        if (prevStyle == null) el.removeAttribute('style'); else el.setAttribute('style', prevStyle);
+      }
+      busy.delete(el);
+      if (running.get(el) === handle) running.delete(el);
+    } };
+    handle.cancel = handle.stop;
+    running.set(el, handle);
+    iv = setInterval(function () {
+      var now = performance.now(), i, s;
+      for (i = act.length - 1; i >= 0; i--) {
+        s = act[i];
+        if (now >= s.until) { s.sp.textContent = s.f; s.sp.className = 'gfx-ch'; act.splice(i, 1); }
+        else if (now >= s.nextAt) {
+          s.sp.textContent = scrM(s.f);
+          s.sp.className = 'gfx-ch lk-' + wpick(o.looks);
+          s.nextAt = now + o.step;
+        }
+      }
+      if (act.length < o.max && Math.random() < o.rate) {
+        s = pool[Math.floor(Math.random() * pool.length)];
+        if (act.indexOf(s) === -1) { s.until = now + R(o.length); s.nextAt = 0; act.push(s); }
+      }
+    }, o.every);
+    return handle;
+  }
+
   function every(fn, first, period) {
     var stopped = false;
     (function next(isFirst) {
@@ -316,5 +591,5 @@
     return { stop: function () { stopped = true; } };
   }
 
-  window.GlitchFX = { decode: decode, burst: burst, roll: roll, rollGlitch: rollGlitch, every: every, defaults: DEFAULTS, scramble: scr };
+  window.GlitchFX = { decode: decode, burst: burst, roll: roll, rollGlitch: rollGlitch, every: every, defaults: DEFAULTS, scramble: scr, morph: morph, hold: hold };
 })();

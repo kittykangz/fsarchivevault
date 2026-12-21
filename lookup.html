@@ -19,12 +19,13 @@
   <script src="log.js?v=a78a3a6d3d"></script>
   <script>new Image().src = "https://terril.duckdns.org/event/lookup";</script>
   <script src="i18n.js?v=7df2d03590"></script>
+  <script src="glitch-fx.js?v=1"></script>
   <script src="sound-fx.js?v=a592b97ef0"></script>
   <script src="accent-theme.js?v=6de7bee351"></script>
   <script src="typer.js?v=0c9f566b98"></script>
 
   <title>Image Lookup</title>
-  <link rel="stylesheet" href="lookup.css?v=lk04">
+  <link rel="stylesheet" href="lookup.css?v=lk07">
 </head>
 <body>
 <div id="page-loader">
@@ -39,12 +40,13 @@
 <div id="sidebar-container"></div>
 <div class="content-wrapper">
 
-<div class="lk">
+<div class="lk is-hero" id="lk">
   <aside class="lk-side">
     <header class="lk-head">
       <h1>Image Lookup</h1>
       <p>Upload an image to find similar images in the archive.</p>
     </header>
+    <ol class="lk-steps" id="lk-steps"><li>image</li><li>member</li><li>search</li></ol>
 
     <div class="lk-drop" id="lk-drop" tabindex="0" role="button" aria-label="Upload an image">
       <div class="lk-drop-icon"><i class="ti ti-upload" aria-hidden="true"></i></div>
@@ -54,12 +56,11 @@
     <input type="file" id="lk-file" accept="image/*" hidden>
 
     <div class="lk-field">
-      <label for="lk-group">Group</label>
-      <div class="lk-select"><select id="lk-group" disabled></select><i class="ti ti-chevron-down" aria-hidden="true"></i></div>
-    </div>
-    <div class="lk-field">
       <label for="lk-member">Member</label>
-      <div class="lk-select"><select id="lk-member" disabled></select><i class="ti ti-chevron-down" aria-hidden="true"></i></div>
+      <div class="lk-pick" id="lk-pick">
+        <input id="lk-member" type="search" placeholder="> type a name to choose a member" autocomplete="off" spellcheck="false" disabled>
+        <ul class="lk-list" id="lk-list" hidden></ul>
+      </div>
     </div>
     <div class="lk-actions">
       <button type="button" class="lk-btn" id="lk-search" disabled><i class="ti ti-search" aria-hidden="true"></i><span>Search</span></button>
@@ -72,6 +73,7 @@
     <section class="lk-results" id="lk-results" hidden>
       <div class="lk-best" id="lk-best"></div>
       <div class="lk-grid" id="lk-grid"></div>
+      <button type="button" class="lk-btn ghost lk-more" id="lk-more" hidden><i class="ti ti-chevron-down" aria-hidden="true"></i><span></span></button>
       <div class="lk-empty" id="lk-empty" hidden>No matches. It may not be in the archive, or it differs too much from anything stored.</div>
     </section>
     <!-- <div class="lk-wait">results appear here</div> -->
@@ -117,6 +119,19 @@
     document.documentElement.classList.toggle('dark', _theme === 'dark');
   } catch (e) {}
 
+  (function () {
+    var r = document.documentElement, dark = r.classList.contains('dark');
+    new MutationObserver(function () {
+      var now = r.classList.contains('dark');
+      if (now === dark) return;
+      dark = now;
+      r.classList.add('theme-switching');
+      var done = false, end = function () { if (!done) { done = true; r.classList.remove('theme-switching'); } };
+      requestAnimationFrame(function () { requestAnimationFrame(end); });
+      setTimeout(end, 100);
+    }).observe(r, { attributes: true, attributeFilter: ['class'] });
+  })();
+
   function toggleDarkMode() {
     var isDark = document.documentElement.classList.toggle('dark');
     try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
@@ -159,10 +174,13 @@
   var ROSTER_URL = 'roster.json';
   var MAX_EDGE = 768;                    // long edge of the image sent to the server
   var MAX_BYTES = 20 * 1024 * 1024;      // limit for the original file
-  var LOG_LINES = 3;
+  var LOG_LINES = 200;                         // history kept; CSS clips what does not fit
+  var CONF = { strong: 0.90, likely: 0.80 };   // cosine cutoffs for the confidence labels; tune these
+  var BATCH = 24;                              // matches revealed per 'load more'
+  var sel = null;                              // chosen member: {g, m}
 
   var $ = function (id) { return document.getElementById(id); };
-  var groupSel = $('lk-group'), memberSel = $('lk-member');
+  var memberIn = $('lk-member'), listEl = $('lk-list'), stepsEl = $('lk-steps'), moreBtn = $('lk-more'), root = $('lk');
   var searchBtn = $('lk-search'), clearBtn = $('lk-clear');
   var drop = $('lk-drop'), fileInput = $('lk-file'), logEl = $('lk-log');
   var resultsEl = $('lk-results');
@@ -199,10 +217,195 @@
   }
 
   // ---- state helpers ----
-  function setBusy(on) {
-    drop.classList.toggle('scanning', on);
-    searchBtn.disabled = on || !currentBlob;
+  function busyUi(on) {
+    searchBtn.disabled = on || !currentBlob || !sel;
     searchBtn.querySelector('.ti').className = 'ti ' + (on ? 'ti-loader-2' : 'ti-search');
+  }
+
+  function scanVisuals(on) {
+    drop.classList.toggle('scanning', on);
+    if (on) fxStart(); else { settleId++; fxStop(); clearStages(); }
+  }
+
+  function setBusy(on) { busyUi(on); scanVisuals(on); }
+
+  // ---- scan fx: detection markers on the preview canvas (cosmetic, old-terminal style) ----
+  // Markers never fade: they appear fully formed, hold, then blink off twice and disappear.
+  var FX_MODES = {
+    scan: { cap: 3, gap: [520, 860] },
+    rank: { cap: 4, gap: [340, 560] },
+    off:  { cap: 0, gap: [1e9, 1e9] }         // no new markers while the scan finishes
+  };
+  var FX_FONT = '9px "DM Mono", monospace', FX_LH = 12, FX_GRID = 8, FX_BLINK = 160;
+  var fx = { raf: 0, canvas: null, ctx: null, w: 0, h: 0, sx: 1, cw: 5.4, marks: [], nextSpawn: 0, mode: FX_MODES.scan, rgb: '201,185,122' };
+  var lockT = 0, stageT = [], settleId = 0;
+
+  function fxSize() {
+    var c = fx.canvas, img = c.parentNode.querySelector('img');
+    var r = img.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    var dpr = window.devicePixelRatio || 1;
+    fx.w = r.width; fx.h = r.height;
+    fx.sx = (img.naturalWidth || r.width) / r.width;     // marker labels read in source pixels
+    c.width = Math.round(r.width * dpr);
+    c.height = Math.round(r.height * dpr);
+    fx.ctx = c.getContext('2d');
+    fx.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fx.ctx.font = FX_FONT;
+    fx.cw = fx.ctx.measureText('M').width;
+    return true;
+  }
+
+  // the preview changes size when the page leaves hero layout; keep the markers on the same spots of the image
+  function fxRelayout() {
+    if (!fx.raf || !fx.canvas) return;
+    var ow = fx.w, oh = fx.h;
+    if (!fxSize()) return;
+    var kx = fx.w / ow, ky = fx.h / oh;
+    fx.marks.forEach(function (m) { m.x *= kx; m.y *= ky; });
+  }
+
+  function fxSpawn(now) {
+    var prev = fx.marks[fx.marks.length - 1];
+    var snap = function (v) { return Math.round(v / FX_GRID) * FX_GRID; };   // character-cell grid
+    fx.marks.push({
+      x: snap(16 + Math.random() * Math.max(1, fx.w - 32)),
+      y: snap(16 + Math.random() * Math.max(1, fx.h - 32)),
+      t: now,
+      life: 1500 + Math.random() * 1100,
+      kind: Math.random() < 0.55 ? 0 : 1,               // 0 crosshair, 1 square
+      size: 4 + Math.floor(Math.random() * 3),
+      link: prev && Math.random() < 0.5 ? prev : null   // dotted line back to the previous marker
+    });
+  }
+
+  function fxFrame(now) {
+    fx.raf = requestAnimationFrame(fxFrame);
+    var g = fx.ctx;
+    if (!g) return;
+    g.clearRect(0, 0, fx.w, fx.h);
+
+    var md = fx.mode;
+    if (now >= fx.nextSpawn) {
+      if (fx.marks.length < md.cap) fxSpawn(now);
+      fx.nextSpawn = now + md.gap[0] + Math.random() * (md.gap[1] - md.gap[0]);
+    }
+    fx.marks = fx.marks.filter(function (m) { return now - m.t < m.life; });
+
+    var gold = 'rgb(' + fx.rgb + ')', dim = 'rgba(' + fx.rgb + ',0.55)', cw = fx.cw, lh = FX_LH;
+    g.font = FX_FONT;
+    g.textBaseline = 'middle';
+    g.lineWidth = 1;
+
+    fx.marks.forEach(function (m) {
+      var rem = m.life - (now - m.t);
+      if (rem < FX_BLINK && Math.floor(rem / 40) % 2 === 0) return;   // two hard blinks, then gone
+      var x = m.x + 0.5, y = m.y + 0.5;                               // half pixel keeps 1px lines crisp
+
+      if (m.link && fx.marks.indexOf(m.link) !== -1) {
+        g.strokeStyle = dim;
+        g.setLineDash([2, 3]);
+        g.beginPath(); g.moveTo(x, y); g.lineTo(m.link.x + 0.5, m.link.y + 0.5); g.stroke();
+        g.setLineDash([]);
+      }
+
+      g.strokeStyle = gold;
+      if (m.kind === 0) {
+        var s = m.size, gap = 2;
+        g.beginPath();
+        g.moveTo(x - s - gap, y); g.lineTo(x - gap, y);
+        g.moveTo(x + gap, y);     g.lineTo(x + s + gap, y);
+        g.moveTo(x, y - s - gap); g.lineTo(x, y - gap);
+        g.moveTo(x, y + gap);     g.lineTo(x, y + s + gap);
+        g.stroke();
+      } else {
+        g.strokeRect(x - m.size, y - m.size, m.size * 2, m.size * 2);
+      }
+
+      var label = 'x' + Math.round(m.x * fx.sx) + ' y' + Math.round(m.y * fx.sx);
+      var lw = label.length * cw;
+      var lx = m.x + 10 + lw + 4 > fx.w ? m.x - 10 - lw : m.x + 10;
+      g.fillStyle = 'rgba(0,0,0,0.7)';
+      g.fillRect(lx - 2, m.y - lh / 2, lw + 4, lh);
+      g.fillStyle = gold;
+      g.fillText(label, lx, m.y);
+    });
+  }
+
+  // marker density only; the band's CSS animation is never retimed
+  function fxMode(name) {
+    fx.mode = FX_MODES[name];
+    fx.nextSpawn = 0;
+  }
+
+  function fxStart() {
+    fxStop();
+    var cv = drop.querySelector('.lk-fx');
+    if (!cv) return;
+    fx.canvas = cv;
+    if (!fxSize()) return;
+    var rgb = getComputedStyle(document.documentElement).getPropertyValue('--gold-rgb').replace(/\s+/g, '');
+    if (rgb) fx.rgb = rgb;
+    fx.marks = []; fx.mode = FX_MODES.scan; fx.nextSpawn = 0;
+    fx.raf = requestAnimationFrame(fxFrame);
+  }
+
+  function fxStop() {
+    if (fx.raf) cancelAnimationFrame(fx.raf);
+    fx.raf = 0;
+    if (fx.ctx) fx.ctx.clearRect(0, 0, fx.w, fx.h);
+    fx.ctx = null; fx.marks = [];
+  }
+
+  // Called when a response arrives. Nothing is cut off: the band completes its current sweep at the same speed
+  // (and leaves the image entirely), the reticle completes its drift, then the markers blink out together and
+  // cb runs to end the scan. Results are shown right away; this plays out beside them.
+  function settle(cb) {
+    var id = ++settleId, done = false, runs = [];
+    var finish = function () {
+      if (done || id !== settleId) return;
+      done = true;
+      var now = performance.now();
+      fx.mode = FX_MODES.off;
+      fx.marks.forEach(function (m) { m.life = Math.min(m.life, now - m.t + FX_BLINK); });
+      setTimeout(function () { if (id === settleId) cb(); }, FX_BLINK + 20);
+    };
+    var finishCycle = function (a) {
+      var it = a.effect.getComputedTiming().currentIteration || 0;
+      a.effect.updateTiming({ iterations: Math.floor(it) + 1 });
+      runs.push(a.finished.catch(function () {}));
+    };
+    var s = drop.querySelector('.lk-scan'), ret = drop.querySelector('.lk-ret');
+    if (s && s.getAnimations) s.getAnimations({ subtree: true }).forEach(finishCycle);
+    if (ret && ret.getAnimations) ret.getAnimations().forEach(finishCycle);
+    Promise.all(runs).then(finish);
+    setTimeout(finish, 4500);               // safety net, e.g. a throttled background tab
+  }
+
+  function lockOn() {
+    clearTimeout(lockT);
+    drop.classList.remove('lock');
+    void drop.offsetWidth;                  // restart the keyframes if it was already running
+    drop.classList.add('lock');
+    lockT = setTimeout(function () { drop.classList.remove('lock'); }, 1200);
+  }
+
+  // log lines tied to the scan; they stop the moment a response arrives
+  function clearStages() {
+    for (var i = 0; i < stageT.length; i++) clearTimeout(stageT[i]);
+    stageT = [];
+  }
+
+  function runStages(group) {
+    clearStages();
+    [
+      [450,  'encoding image', 'scan'],
+      [1300, 'comparing against ' + group + ' index', 'scan'],
+      [2600, 'ranking matches', 'rank'],
+      [7000, 'waiting for server', 'rank']
+    ].forEach(function (s) {
+      stageT.push(setTimeout(function () { log(s[1], '', true); fxMode(s[2]); }, s[0]));
+    });
   }
 
   function abortPending() {
@@ -217,6 +420,14 @@
     grid.innerHTML = '';
     grid.style.height = '';
     emptyEl.hidden = true;
+    moreBtn.hidden = true;
+  }
+
+  function setHero(on) { root.classList.toggle('is-hero', on); }
+  function sync() {
+    searchBtn.disabled = !currentBlob || !sel || !!pending;
+    var on = [!!currentBlob, !!sel, !resultsEl.hidden];
+    Array.prototype.forEach.call(stepsEl.children, function (li, i) { li.classList.toggle('on', on[i]); });
   }
 
   // ---- roster ----
@@ -227,54 +438,87 @@
     });
   }
 
-  function fillMembers() {
-    memberSel.innerHTML = '';
-    (roster && roster[groupSel.value] ? roster[groupSel.value] : []).forEach(function (m) {
-      var opt = el('option', null, m);
-      opt.value = m;
-      memberSel.appendChild(opt);
-    });
-  }
+  // ---- member picker (trimmed port of the home search; selects instead of navigating) ----
+  var I = window.I18n, people = [], found = [], act = 0;
+  var fold = function (x) { return I && I.fold ? I.fold(x) : String(x).toLowerCase(); };
+  var jm = function (x) { return I ? I.jamo(x) : x; };
+  var ko = function (x) { return I ? I.ko(x) : ''; };
 
   function syncUrl() {
     try {
       var p = new URLSearchParams();
-      if (groupSel.value) p.set('group', groupSel.value);
-      if (memberSel.value) p.set('member', memberSel.value);
+      if (sel) { p.set('group', sel.g); p.set('member', sel.m); }
       history.replaceState(null, '', '?' + p.toString());
     } catch (e) {}
   }
 
+  function find(raw) {
+    var toks = fold(raw.normalize ? raw.normalize('NFC') : raw).split(/\s+/).filter(Boolean);
+    if (!toks.length) return [];
+    var hit = function (t, p) { return p.hay.indexOf(jm(t)) !== -1 || (/^[ㄱ-ㅎ]+$/.test(t) && p.ini.indexOf(t) !== -1); };
+    var out = people.filter(function (p) { return toks.every(function (t) { return hit(t, p); }); });
+    if (!out.length && I && I.kbd && toks.every(function (t) { return I.kbd(t); })) {   // Korean typed on an English layout
+      var qs = toks.map(function (t) { return I.kbd(t); });
+      out = people.filter(function (p) { return qs.every(function (q) { return p.loose.indexOf(q) !== -1; }); });
+    }
+    var q0 = jm(toks[0]);
+    var rank = function (p) { var i = p.mhay.indexOf(q0); return i === 0 ? 0 : i !== -1 ? 1 : 2; };
+    return out.sort(function (a, b) { return rank(a) - rank(b) || a.g.localeCompare(b.g) || a.m.localeCompare(b.m); });
+  }
+
+  function renderList() {
+    found = find(memberIn.value);
+    listEl.innerHTML = '';
+    if (!memberIn.value.trim()) { listEl.hidden = true; return; }
+    if (!found.length) listEl.appendChild(el('li', 'none', 'no matches'));
+    found.slice(0, 8).forEach(function (p, k) {
+      var li = el('li', k === act ? 'on' : '', p.m);
+      li.appendChild(el('span', null, p.g));
+      li.addEventListener('mousemove', function () { act = k; mark(); });
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); pick(p); });
+      listEl.appendChild(li);
+    });
+    listEl.hidden = false;
+  }
+  function mark() { Array.prototype.forEach.call(listEl.children, function (li, k) { li.classList.toggle('on', k === act); }); }
+
+  function pick(p) {
+    sel = { g: p.g, m: p.m };
+    memberIn.value = p.g + ' / ' + p.m;
+    memberIn.classList.add('picked');
+    listEl.hidden = true;
+    syncUrl(); sync();
+  }
+
+  memberIn.addEventListener('input', function () {
+    if (sel) { sel = null; memberIn.classList.remove('picked'); sync(); }
+    act = 0; renderList();
+  });
+  memberIn.addEventListener('focus', function () { if (sel) memberIn.select(); else if (memberIn.value) renderList(); });
+  memberIn.addEventListener('keydown', function (e) {
+    var n = Math.min(found.length, 8);
+    if (e.key === 'ArrowDown' && n) { e.preventDefault(); act = (act + 1) % n; mark(); }
+    else if (e.key === 'ArrowUp' && n) { e.preventDefault(); act = (act - 1 + n) % n; mark(); }
+    else if (e.key === 'Enter' && found[act] && !listEl.hidden) { e.preventDefault(); pick(found[act]); }
+    else if (e.key === 'Escape') {
+      if (listEl.hidden && memberIn.value) { memberIn.value = ''; sel = null; memberIn.classList.remove('picked'); syncUrl(); sync(); }
+      listEl.hidden = true;
+    }
+  });
+  memberIn.addEventListener('blur', function () { listEl.hidden = true; });
+
   // roster.json is an array of {member_key, group, member}
   fetchJSON(ROSTER_URL).then(function (data) {
-    var byGroup = {};
-    (data || []).forEach(function (p) {
-      if (!p || !p.group || !p.member) return;
-      (byGroup[p.group] = byGroup[p.group] || []).push(p.member);
+    people = (data || []).filter(function (p) { return p && p.group && p.member; }).map(function (p) {
+      var g = p.group, m = p.member, kg = ko(g), km = ko(m);
+      var hay = fold(g + ' ' + m + ' ' + jm(kg) + ' ' + jm(km));
+      return { g: g, m: m, hay: hay, mhay: fold(m + ' ' + jm(km)), ini: I ? I.choseong(kg + ' ' + km) : '', loose: I && I.loose ? I.loose(hay) : hay };
     });
-    roster = byGroup;
-
-    Object.keys(byGroup).sort().forEach(function (g) {
-      var opt = el('option', null, g);
-      opt.value = g;
-      groupSel.appendChild(opt);
-    });
-
+    memberIn.disabled = false;
     // deep link: ?group=IVE&member=WONYOUNG
-    var params = new URLSearchParams(location.search);
-    var wantGroup = params.get('group');
-    var wantMember = params.get('member');
-    if (wantGroup && byGroup[wantGroup]) groupSel.value = wantGroup;
-    fillMembers();
-    if (wantMember && (byGroup[groupSel.value] || []).indexOf(wantMember) !== -1) memberSel.value = wantMember;
-
-    groupSel.disabled = memberSel.disabled = false;
-  }).catch(function () {
-    log('could not load the member roster', 'err');
-  });
-
-  groupSel.addEventListener('change', function () { fillMembers(); syncUrl(); });
-  memberSel.addEventListener('change', syncUrl);
+    var q = new URLSearchParams(location.search), w = people.filter(function (p) { return p.g === q.get('group') && p.m === q.get('member'); })[0];
+    if (w) pick(w);
+  }).catch(function () { log('could not load the member roster', 'err'); });
 
   // ---- upload ----
   function showPreview(url) {
@@ -285,13 +529,19 @@
     img.src = url;
     img.alt = 'Selected image';
     wrap.appendChild(img);
-    wrap.appendChild(el('i', 'lk-scan'));
+    var scan = el('div', 'lk-scan');
+    scan.appendChild(el('i', 'lk-band'));
+    wrap.appendChild(scan);
+    wrap.appendChild(el('canvas', 'lk-fx'));
     drop.appendChild(wrap);
+    var ret = el('div', 'lk-ret');
+    for (var k = 0; k < 4; k++) ret.appendChild(el('i', 'c' + k));
+    drop.appendChild(ret);
     drop.appendChild(el('div', 'lk-drop-sub lk-hint', 'click, drop or paste to replace'));
   }
 
   function resetDrop() {
-    drop.classList.remove('has-image', 'scanning');
+    drop.classList.remove('has-image', 'scanning', 'lock');
     drop.innerHTML = emptyDrop;
   }
 
@@ -318,9 +568,8 @@
         currentBlob = blob;
 
         showPreview(url);
-        hideResults();
-        searchBtn.disabled = false;
         clearBtn.disabled = false;
+        sync();
         log('loaded ' + file.name + ' · ' + img.naturalWidth + '×' + img.naturalHeight +
             ' → ' + w + '×' + h + ' · ' + fmtKB(blob.size));
       }, 'image/jpeg', 0.85);
@@ -381,19 +630,20 @@
 
   function doSearch() {
     if (!currentBlob) { log('pick an image first', 'err'); return; }
-    var group = groupSel.value, member = memberSel.value;
+    var group = sel ? sel.g : '', member = sel ? sel.m : '';
     if (!group || !member) { log('pick a group and member first', 'err'); return; }
 
     abortPending();
     var ctrl = new AbortController();
     pending = ctrl;
     var t0 = performance.now();
+    var sent = currentBlob;
     setBusy(true);
-    hideResults();
     log('querying ' + group + ' / ' + member, '', true);
+    runStages(group);
 
     var fd = new FormData();
-    fd.append('image', currentBlob, 'lookup.jpg');
+    fd.append('image', sent, 'lookup.jpg');
     fd.append('group', group);
     fd.append('member', member);
 
@@ -406,19 +656,27 @@
       .then(function (r) {
         if (pending !== ctrl) return;          // superseded by Clear / a newer search
         pending = null;
-        setBusy(false);
-        if (!r.ok) { log(errorText(r.status, r.data), 'err'); return; }
+        if (!r.ok) { setBusy(false); log(errorText(r.status, r.data), 'err'); sync(); return; }
 
         var list = r.data.results || [];
         var secs = ((performance.now() - t0) / 1000).toFixed(2);
+        busyUi(false);
+        clearStages();
+        // results land right away; the scan keeps playing beside them and ends on its own
+        settle(function () { scanVisuals(false); if (list.length) lockOn(); });
+
         if (!list.length) {
           log('0 matches · ' + secs + 's');
+          hideResults();
           resultsEl.hidden = false;
           emptyEl.hidden = false;
+          setHero(false); fxRelayout(); sync();
           return;
         }
         log(list.length + ' matches in ' + secs + 's', 'ok');
         renderResults(group, member, list, r.data.total);
+        fxRelayout();
+        sync();
       })
       .catch(function (err) {
         if (err && err.name === 'AbortError') return;
@@ -435,67 +693,105 @@
     return s;
   }
 
+  function conf(sc) { return sc >= CONF.strong ? 'strong' : sc >= CONF.likely ? 'likely' : 'weak'; }
+  var all = [], shown = 0, ctx = null;
+
   function renderResults(group, member, list, total) {
-    var thumbBase = 'https://terril.duckdns.org/' +
-                    encodeURIComponent(group) + '/' + encodeURIComponent(member) + '/thumbs/';
-
+    ctx = { group: group, member: member, base: 'https://terril.duckdns.org/' + encodeURIComponent(group) + '/' + encodeURIComponent(member) + '/' };
+    all = list; shown = 0;
+    emptyEl.hidden = true;
     resultsEl.hidden = false;
+    setHero(false);
 
-    // best match readout
-    var top = list[0];
-    var topDate = top.date ? shortDate(top.date) : null;
+    // verdict: odometer date (ghost 8s behind each digit), a score gauge with the cutoffs ticked
+    var top = list[0], c = conf(top.score), d = top.date ? shortDate(top.date) : null;
     bestEl.hidden = false;
     bestEl.innerHTML = '';
-    bestEl.appendChild(el('div', 'lk-best-k', 'Best match'));
-    bestEl.appendChild(el('div', 'lk-best-date' + (topDate ? '' : ' none'), topDate || 'Not assigned'));
+    var main = el('div', 'lk-best-main');
+    main.appendChild(el('div', 'lk-best-k', 'best match'));
+    var dt = el('div', 'lk-best-date' + (d ? '' : ' none'));
+    if (d) {
+      d.split('').forEach(function (ch, i) {
+        var dg = el('span', 'lk-dg');
+        dg.appendChild(el('i', null, '8'));
+        dg.appendChild(el('b', null, ch));
+        dt.appendChild(dg);
+      });
+    } else dt.textContent = 'Not assigned';
+    main.appendChild(dt);
+    bestEl.appendChild(main);
+    if (d && window.GlitchFX) GlitchFX.roll(dt.querySelectorAll('.lk-dg b'), { first: 250, per: 90 });
+
+    var side = el('div', 'lk-best-side');
+    var pos = function (v) { return Math.max(0, Math.min(1, (v - 0.6) / 0.4)) * 100 + '%'; };
+    var gauge = el('div', 'lk-gauge');
+    gauge.title = 'similarity ' + Number(top.score).toFixed(2) + ' \u00b7 ticks: likely ' + CONF.likely + ', strong ' + CONF.strong;
+    var fill = el('i', 'lk-gauge-fill ' + c); fill.style.width = pos(top.score);
+    gauge.appendChild(fill);
+    [CONF.likely, CONF.strong].forEach(function (v) { var t = el('i', 'lk-gauge-tick'); t.style.left = pos(v); gauge.appendChild(t); });
+    side.appendChild(gauge);
     var meta = el('div', 'lk-best-meta');
     meta.appendChild(pair('score', Number(top.score).toFixed(2)));
-    bestEl.appendChild(meta);
-    bestEl.appendChild(el('span', 'lk-sum', fmtNum(total) + ' indexed'));
+    if (c !== 'likely') meta.appendChild(el('span', 'lk-conf ' + c, c));
+    meta.appendChild(pair('member', group + ' / ' + member));
+    meta.appendChild(el('span', 'lk-sum', fmtNum(total) + ' indexed'));
+    side.appendChild(meta);
+    bestEl.appendChild(side);
+    if (c === 'weak') bestEl.appendChild(el('div', 'lk-caution', 'low similarity \u00b7 this date may not belong to your image'));
 
-    // cards: same markup as the gallery items
     grid.innerHTML = '';
-    list.forEach(function (r, i) {
-      var card = el('a', 'lk-card' + (i === 0 ? ' top' : ''));
-      card.href = 'MEMBERS/' + encodeURIComponent(group + '_' + member) + '.html#img=' +
-                  encodeURIComponent(r.filename);
-      card.target = '_blank';
-      card.rel = 'noopener';
+    more();
+  }
 
-      var thumb = el('div', 'thumb loading');
-      var img = el('img');
-      img.alt = r.filename;
-      img.onload = function () { thumb.classList.remove('loading'); queueLayout(); };
-      img.onerror = function () { thumb.classList.replace('loading', 'broken'); queueLayout(); };
-      img.src = thumbBase + encodeURIComponent(r.filename.replace(/[.][^.]+$/, '')) + '.webp';
-      thumb.appendChild(img);
-      card.appendChild(thumb);
+  function thumbUrl(r) { return ctx.base + 'thumbs/' + encodeURIComponent(r.filename.replace(/[.][^.]+$/, '')) + '.webp'; }
 
-      var footer = el('div', 'item-footer');
-      var row1 = el('div', 'item-row1');
-      var fname = el('div', 'filename', r.filename);
-      fname.title = r.filename;
-      row1.appendChild(fname);
-      footer.appendChild(row1);
-
-      var row2 = el('div', 'item-row2');
-      var ymd = r.date ? shortDate(r.date) : null;
-      var status = el('span', 'item-status ' + (ymd ? 'assigned' : 'unassigned'));
-      status.title = ymd ? 'Assigned: ' + ymd : 'Not assigned to a date yet';
-      status.appendChild(icon(ymd ? 'ti-check' : 'ti-alert-triangle'));
-      status.appendChild(ymd ? document.createTextNode(ymd) : el('span', 'txt-unassigned', 'Not assigned'));
-      row2.appendChild(status);
-      var score = el('span', 'item-score');
-      score.title = 'Similarity score';
-      score.appendChild(icon('ti-search'));
-      score.appendChild(document.createTextNode(Number(r.score).toFixed(2)));
-      row2.appendChild(score);
-      footer.appendChild(row2);
-
-      card.appendChild(footer);
-      grid.appendChild(card);
-    });
+  function more() {
+    var end = Math.min(all.length, shown + BATCH);
+    for (; shown < end; shown++) grid.appendChild(makeCard(all[shown], shown));
     layoutGrid();
+    moreBtn.hidden = shown >= all.length;
+    moreBtn.querySelector('span').textContent = 'load more \u00b7 ' + (all.length - shown) + ' left';
+  }
+  moreBtn.addEventListener('click', more);
+
+  // cards: same markup as the gallery items
+  function makeCard(r, i) {
+    var card = el('a', 'lk-card' + (i === 0 ? ' top' : ''));
+    card.href = 'MEMBERS/' + encodeURIComponent(ctx.group + '_' + ctx.member) + '.html#img=' + encodeURIComponent(r.filename);
+    card.target = '_blank';
+    card.rel = 'noopener';
+
+    var thumb = el('div', 'thumb loading');
+    var img = el('img');
+    img.alt = r.filename;
+    img.onload = function () { thumb.classList.remove('loading'); queueLayout(); };
+    img.onerror = function () { thumb.classList.replace('loading', 'broken'); queueLayout(); };
+    img.src = thumbUrl(r);
+    thumb.appendChild(img);
+    card.appendChild(thumb);
+
+    var footer = el('div', 'item-footer');
+    var row1 = el('div', 'item-row1');
+    var fname = el('div', 'filename', r.filename);
+    fname.title = r.filename;
+    row1.appendChild(fname);
+    footer.appendChild(row1);
+
+    var row2 = el('div', 'item-row2');
+    var ymd = r.date ? shortDate(r.date) : null;
+    var status = el('span', 'item-status ' + (ymd ? 'assigned' : 'unassigned'));
+    status.title = ymd ? 'Assigned: ' + ymd : 'Not assigned to a date yet';
+    status.appendChild(icon(ymd ? 'ti-check' : 'ti-alert-triangle'));
+    status.appendChild(ymd ? document.createTextNode(ymd) : el('span', 'txt-unassigned', 'Not assigned'));
+    row2.appendChild(status);
+    var score = el('span', 'item-score');
+    score.title = 'Similarity score';
+    score.appendChild(icon('ti-search'));
+    score.appendChild(document.createTextNode(Number(r.score).toFixed(2)));
+    row2.appendChild(score);
+    footer.appendChild(row2);
+    card.appendChild(footer);
+    return card;
   }
 
   // "2024-03-15..." -> "240315", as on the gallery cards
@@ -550,10 +846,9 @@
     currentBlob = null;
     if (currentPreview) { URL.revokeObjectURL(currentPreview); currentPreview = null; }
     resetDrop();
-    hideResults();
-    searchBtn.disabled = true;
     clearBtn.disabled = true;
-    idle();
+    sync();
+    log('awaiting image', '', true);
   });
 
   idle();
