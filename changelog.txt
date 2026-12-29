@@ -1,4 +1,28 @@
+261228 – Performance and visual improvements
+
+### Gallery
+
+* Added an ambient blur effect behind the lightbox.
+* Upgraded and improved search highlighting and navigation. 
+* Added swipe support for navigating the lightbox on mobile.
+* Switched gallery image data to a compact format, cutting page size by about 60% on the largest galleries and speeding up gallery load times.
+* Compacted source coverage response and enabled gzip for faster response times.
+
+### Performance
+
+* Enabled HTTP/2 for faster image loading across the site.
+* All pages now load shared partials in parallel.
+* Fixed pages getting stuck on the loading screen if a partial failed to load.
+* Batched backend image counting to free room for other api requests.
+* Homepage hero images now have loading prio.
+
+### Other
+
+* Additional visual improvements and bug fixes.
+
 261220 – Updated lookup page, and other small additions
+![glass lens](261220/glasslens-20261226-133445-side-by-side.webm){162x124}
+![caption animation](261220/cap-20261226-144603-side-by-side.webm){224x124}
 
 ### Lookup
 
@@ -13,7 +37,7 @@
 
 ### Searches
 
-* Improved search results by adding dubeolsik handling and normalizing or removing special characters.
+* Improved search results by adding dubeolsik handling (zkflsk -> 카리나) and normalizing or removing special characters.
 
 261208 – Redesigned homepage, new similarity search page, and other improvements
 ![index before](261208/before.webp)

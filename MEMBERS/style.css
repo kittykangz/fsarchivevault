@@ -115,8 +115,6 @@ html.dark {
 }
 
 #lbFt {
-  /* margin-left: 0.7em;
-  padding-left: 0.6em; */
   font-weight: normal;
   font-size: 0.8em;
 }
@@ -130,20 +128,8 @@ html.dark {
   position: relative;
 }
 
-/* .lb-ft-member::before {
-  content: "└─ ";
-  color: #888;
-  position: absolute;
-  left: -1.2em;
-}
-
-.lb-ft-member:not(:last-child)::before {
-  content: "├─ ";
-} */
-
 .lb-ft-member:hover {
   color: var(--gold);
-  /* filter: brightness(2); */
 }
 
 html,
@@ -320,10 +306,6 @@ h1 {
   opacity: 0.85;
 }
 
-.chunk-wrapper {
-  display: block;
-}
-
 #scroll-container {
   position: relative;
   overflow: hidden;
@@ -422,7 +404,7 @@ h1 {
   opacity: 0.85;
 }
 
-/* Grain layer */
+/* grain layer */
 .thumb::after {
   content: "";
   position: absolute;
@@ -495,14 +477,6 @@ h1 {
       lb-pend-sweep var(--shim-dur, 0.9s) ease-in-out var(--shim-delay, 0s) 1;
   }
 }
-/* .thumb::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.08), transparent 60%);
-    pointer-events: none;
-    opacity: 0.4;
-} */
 
 .item-footer {
   height: 50px;
@@ -584,22 +558,94 @@ h1 {
   font-weight: 500;
 }
 
-#lbAssignedDate .unassigned .emoji {
-  color: inherit;
+/* date search / find in gallery highlight, --ds is set per card by CardMark.
+   .ds-on in = quick, removing it = slow exit */
+.gallery .item.ds-hit,
+.gallery .item.ds-near {
+  transition: transform 0.2s, border-color 0.9s ease, box-shadow 0.9s ease;
 }
 
-.highlight {
-  animation: highlightFade 2s ease;
+.gallery .item.ds-hit.ds-on {
+  z-index: 6;
+  border-color: var(--ds);
+  box-shadow: 0 0 0 1px var(--ds),
+    0 0 20px color-mix(in srgb, var(--ds) 45%, transparent),
+    0 8px 22px rgba(0, 0, 0, 0.3);
+  transition-duration: 0.2s, 0.25s, 0.25s;
 }
 
-@keyframes highlightFade {
-  from {
-    background-color: var(--gold-border);
-  }
+.ds-mark {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
 
+.ds-on .ds-mark {
+  opacity: 1;
+  transition-duration: 0.25s;
+}
+
+/* matches: inner frame, wash over the footer, one light sweep */
+.ds-hit .ds-mark {
+  box-shadow: inset 0 0 0 1px var(--ds);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--ds) 22%, transparent),
+    transparent 90px
+  );
+}
+
+.ds-hit .ds-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      105deg,
+      transparent 40%,
+      color-mix(in srgb, var(--ds) 12%, transparent) 50%,
+      transparent 60%
+    )
+    120% 0 / 250% 100% no-repeat;
+}
+
+.ds-hit.ds-on .ds-mark::after {
+  animation: ds-sweep 2.4s ease-in-out 0.2s both;
+}
+
+@keyframes ds-sweep {
   to {
-    background-color: var(--bg-surface);
+    background-position: -20% 0;
   }
+}
+
+.ds-mark b {
+  position: absolute;
+  right: 6px;
+  bottom: 58px;
+  padding: 3px 6px;
+  font: 500 10px/1 "DM Mono", monospace;
+  letter-spacing: 0.06em;
+  color: #111010;
+  background: var(--ds);
+  transform: translateY(4px);
+  transition: transform 0.35s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.ds-on .ds-mark b {
+  transform: none;
+}
+
+/* everything else on screen during a date search: just a quiet edge */
+.ds-near .ds-mark {
+  border-bottom: 2px solid var(--ds);
+}
+
+.ds-near.ds-on .ds-mark {
+  opacity: 0.8;
 }
 
 .lightbox {
@@ -626,94 +672,41 @@ h1 {
   opacity: 0;
 }
 
+/* ambient halo */
+#lbAmbient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#lbAmbient[hidden],
+#lightbox.load-failed #lbAmbient {
+  display: none;
+}
+
+#lbAmbient > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease-out;
+  will-change: opacity;
+}
+
+#lbAmbient > div.on {
+  opacity: 1;
+}
+
+#lbAmbient i {
+  position: absolute;
+  border-radius: 50%;
+}
+
 .lb-container {
   position: relative;
   display: inline-block;
   max-width: calc(100vw - 40px);
   pointer-events: none;
-}
-
-.lb-glow {
-  position: absolute;
-  inset: 0;
-  border-radius: 0.7rem;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-  display: none;
-}
-
-.lb-glow::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  background: linear-gradient(
-    120deg,
-    rgba(255, 255, 255, 0.2),
-    rgba(255, 215, 150, 0.3),
-    rgba(255, 255, 255, 0.2)
-  );
-  filter: blur(40px) brightness(1);
-  opacity: 0.4;
-  z-index: -1;
-  animation: glow-move 45s linear infinite;
-}
-
-@keyframes glow-move {
-  0% {
-    transform: rotate(0deg) scale(1);
-    opacity: 0.6;
-  }
-
-  50% {
-    transform: rotate(180deg) scale(1.05);
-    opacity: 1;
-  }
-
-  100% {
-    transform: rotate(360deg) scale(1);
-    opacity: 0.6;
-  }
-}
-
-.lb-glow-2 {
-  position: absolute;
-  inset: 0;
-  border-radius: 0.7rem;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-  pointer-events: auto;
-}
-
-.lb-glow-2::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle at 30% 70%, white, transparent 70%);
-  filter: blur(60px);
-  animation: glow-move 30s ease-in-out infinite;
-}
-
-.lb-glow-3 {
-  position: absolute;
-  inset: 0;
-  border-radius: 0.7rem;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.lb-glow-3::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(300deg, var(--acc-light), transparent 100%);
-  filter: blur(50px);
-  animation: glow-move 40s linear infinite reverse;
 }
 
 #lightbox .lb-content {
@@ -741,56 +734,6 @@ h1 {
   box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #7a7a7a;
   user-select: none;
   pointer-events: none;
-}
-
-#lightbox .lb-caption {
-  margin-top: 15px;
-  font-size: 1rem;
-  line-height: 1.2;
-  color: black;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-#lightbox .lb-caption #lbFilename {
-  user-select: text;
-  padding: 0px;
-  max-width: 200px;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  text-wrap-mode: nowrap;
-}
-
-#lightbox .lb-caption #lbDate {
-  opacity: 0.75;
-  margin-top: 0px;
-  user-select: text;
-  max-width: fit-content;
-}
-
-#lightbox .lb-caption .lb-download {
-  display: inline-block;
-  margin-top: 0px;
-  padding: 4px 10px;
-  background: #c0c0c0;
-  border: 2px outset #fff;
-  border-right-color: #7a7a7a;
-  border-bottom-color: #7a7a7a;
-  color: black;
-  font-family: "Tahoma", sans-serif;
-  font-size: 13px;
-  text-decoration: none;
-  cursor: pointer;
-  user-select: none;
-  max-width: fit-content;
-}
-
-#lightbox .lb-caption .lb-download:active {
-  border: 2px inset #000;
 }
 
 #lightbox #lbClose i {
@@ -892,7 +835,6 @@ h1 {
   transform: rotate(90deg);
 }
 
-/* back to the previous image - only shown while hopping between random images */
 #lightbox #lbBack {
   position: absolute;
   top: 12px;
@@ -924,7 +866,6 @@ h1 {
   transform: translateX(-2px);
 }
 
-/* assigned date in the lightbox infobar jumps the gallery to that date */
 #lbDate.lb-date-jump {
   cursor: pointer;
 }
@@ -1245,11 +1186,7 @@ h1 {
   justify-content: center;
   z-index: var(--z-scroll-top);
   color: var(--lb-btn-fg);
-  /* background-color: var(--lb-btn-bg);
-  border: 1px solid var(--lb-btn-border); */
   border-radius: 0;
-  /* backdrop-filter: blur(8px) saturate(160%);
-  -webkit-backdrop-filter: blur(8px) saturate(160%); */
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
@@ -1271,16 +1208,6 @@ h1 {
   pointer-events: auto;
 }
 
-/* #scrollToTop:hover {
-  background-color: var(--lb-btn-bg-hover);
-  border-color: var(--lb-btn-border-hover);
-  box-shadow: inset 0 0 0 40px var(--lb-btn-wash);
-} */
-
-/* #scrollToTop:active {
-  box-shadow: inset 0 0 0 40px var(--lb-btn-wash-active);
-} */
-
 #scrollToTop:hover i {
   transform: translateY(-2px);
 }
@@ -1291,29 +1218,6 @@ h1 {
   inset: -5px;
 }
 
-#lbDissolveCanvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    opacity: 0;
-    z-index: 2;
-}
-
-#lbImageBg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 0;
-}
-
 #lbImage {
     position: relative;
     z-index: 1;
@@ -1321,14 +1225,11 @@ h1 {
     transition: none;
 }
 
-
 #lightbox:not(.hidden) #lbImage[src]:not([src=""]) {
   opacity: 1;
 }
 #lbImage:not([src]),
-#lbImage[src=""],
-#lbImageBg:not([src]),
-#lbImageBg[src=""] {
+#lbImage[src=""] {
     opacity: 0 !important;
     visibility: hidden;
 }
@@ -1358,15 +1259,14 @@ h1 {
   pointer-events: auto;
 }
 
-
 #lightboxSpinner {
   --spin-gold: var(--lb-btn-fg);
   --spin-a: #ff4ec4;
   --spin-b: #33c9ff;
   --spin-plate: 72px;       /* glass tile behind the brackets */
-  --spin-size: 38px;        /* resting size of the brackets */
-  --spin-jitter: 0.25;      /* scramble overshoot: 0 = none, 0.25 = grows up to +25% */
-  --spin-corner: 7px;      /* length of each bracket arm */
+  --spin-size: 38px;        /* resting size */
+  --spin-jitter: 0.25;      /* overshoot, 0.25 = up to +25% */
+  --spin-corner: 7px;      /* bracket arm length */
   --spin-label-delay: 1s;
 
   position: fixed;
@@ -1521,7 +1421,6 @@ h1 {
   opacity: 0.45;
   filter: saturate(0.7);
 }
-
 
 .lightbox-error {
   position: fixed;
@@ -1705,9 +1604,6 @@ h1 {
 }
 
 #lightbox.load-failed .data-wrapper,
-#lightbox.load-failed .lb-glow,
-#lightbox.load-failed .lb-glow-2,
-#lightbox.load-failed .lb-glow-3,
 #lightbox.load-failed .lb-tools,
 #lightbox.load-failed .mag-tooltip,
 #lightbox.load-failed .caption-wrapper {
@@ -1759,7 +1655,6 @@ h1 {
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   color: var(--lb-text-primary);
-  /* user-select: none; */
   display: none;
 }
 .lb-panel.visible {
@@ -1797,7 +1692,6 @@ h1 {
 }
 .lb-panel-titlebar i {
   font-size: 14px;
-  /* color: var(--lb-text-muted); */
 }
 .lb-section {
   padding: 6px 12px;
@@ -1872,12 +1766,6 @@ h1 {
   border: 1px solid var(--lb-swatch-border);
   flex-shrink: 0;
   display: inline-block;
-}
-.lb-hex-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  padding: 1px 0 2px;
 }
 .lb-hex {
   font-size: 10px;
@@ -1974,7 +1862,7 @@ h1 {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
-  line-height: 1.5;
+  line-height: 16px;   /* whole pixels: 11px * 1.5 = 16.5 left half-pixels under the caption */
   transition: filter 0.5s ease-in-out;
 }
 .lb-tweet-caption.loading {
@@ -2031,67 +1919,6 @@ a.lb-tweet-date-text[href]:hover {
   pointer-events: auto;
 }
 
-.namedate-wrapper {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  padding: 8px 14px;
-  border-top: 1px solid rgba(0, 0, 0, 0.5);
-  border-left: 1px solid rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
-  border-right: 1px solid rgba(255, 255, 255, 0.5);
-  font-family: "DM Sans", monospace;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  color: white;
-}
-
-.download-btn {
-  color: rgba(255, 255, 255, 0.5);
-  padding: 5px 5px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  overflow: hidden;
-  font-size: 0.9rem;
-  font-weight: 600;
-  gap: 8px;
-  border-radius: 5px;
-  margin: 0 5px;
-  transition: 0.2s;
-  border: 1px solid transparent;
-  z-index: 3;
-}
-
-.download-btn:hover {
-  border-color: rgba(255, 255, 255, 0.623);
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.144),
-    rgba(255, 255, 255, 0.247),
-    rgba(255, 255, 255, 0.39)
-  );
-  box-shadow: 0 6px rgba(255, 255, 255, 0.623);
-  transform: translateY(-6px);
-  color: white;
-}
-
-html.dark .download-btn:hover {
-  color: white;
-}
-
-.download-btn:active {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-
 .all hr {
   border: none;
   border-top: 0.5px solid var(--border);
@@ -2108,7 +1935,6 @@ html.dark .download-btn:hover {
   padding: 20px;
   padding-right: 72px;
   padding-bottom: 60px;
-  /* padding-top: 0; */
 }
 
 #lbLens {
@@ -2246,21 +2072,12 @@ html.dark .download-btn:hover {
   opacity: 1;
 }
 
-
-
 html.dark #randomBtn svg {
   fill: white;
 }
 
 #randomBtn svg {
   fill: black;
-}
-
-#randomBtn .dice-wrap {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transform: translateY(-4px);
 }
 
 .sig-icon {
@@ -2359,11 +2176,6 @@ html.dark #gallery-loading {
   100% {
     content: "";
   }
-}
-
-#gallery-loading .gl-progress {
-  font-size: 14px;
-  opacity: 1;
 }
 
 .gallery {
@@ -2465,59 +2277,6 @@ html.dark .gl-bar-fill::after {
   100% {
     left: 110%;
   }
-}
-
-@keyframes shimmer-dark {
-  0% {
-    left: -50%;
-  }
-  100% {
-    left: 110%;
-  }
-}
-
-.gl-bar-percent {
-  position: absolute;
-  right: 0;
-  top: -18px;
-  font-size: 12px;
-  opacity: 0.8;
-  pointer-events: none;
-}
-
-.gl-bar-circle {
-  position: absolute;
-  bottom: -22px;
-  left: 0;
-  width: 16px;
-  height: 16px;
-  transform: rotate(-90deg);
-}
-
-.gl-bar-circle circle {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.gl-bar-circle .bg {
-  stroke: rgba(255, 255, 255, 0.65);
-}
-
-html.dark .gl-bar-circle .bg {
-  stroke: rgba(0, 0, 0, 0.65);
-}
-
-.gl-bar-circle .fg {
-  stroke: black;
-  stroke-dasharray: 50.24;
-  stroke-dashoffset: 50.24;
-  transition: stroke-dashoffset 0.2s ease;
-  opacity: 0.8;
-}
-
-html.dark .gl-bar-circle .fg {
-  stroke: white;
 }
 
 .gl-status {
@@ -3146,38 +2905,6 @@ html.theme-switching .timeline-year::after {
   border-color: var(--gold-border);
 }
 
-/* .seen-debug {
-  position: unset;
-} */
-
-.seen-debug::after {
-  content: "";
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-  width: 8px;
-  height: 8px;
-  background: linear-gradient(var(--gold) 0 0) 0 0/2px 2px,
-    linear-gradient(var(--gold) 0 0) 6px 0/2px 2px,
-    linear-gradient(var(--gold) 0 0) 0 6px/2px 2px,
-    linear-gradient(var(--gold) 0 0) 6px 6px/2px 2px;
-  background-repeat: no-repeat;
-  opacity: 0.75;
-  pointer-events: none;
-  animation: seenFade 0.3s ease-out;
-}
-
-@keyframes seenFade {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 0.75;
-    transform: scale(1);
-  }
-}
-
 .auth-switch {
   font-family: "DM Sans", sans-serif;
   font-size: 11px;
@@ -3221,7 +2948,6 @@ html.dark .auth-success {
   display: none;
 }
 
-
 .lb-tools {
   --tb-s: 20px;
   --tb-i: 13px;
@@ -3243,8 +2969,6 @@ html.dark .auth-success {
   align-items: center;
   padding: var(--tb-pad);
   background-color: var(--tb-bg);
-  /* -webkit-backdrop-filter: blur(6px) saturate(150%);
-  backdrop-filter: blur(3px) saturate(150%); */
   transition: bottom var(--tb-dur) var(--tb-ease), padding var(--tb-dur) var(--tb-ease),
     background-color var(--tb-dur) var(--tb-ease);
 }
@@ -3266,30 +2990,6 @@ html:not(.dark) .lightbox-image-wrapper:hover .lb-tools,
 html:not(.dark) .lb-tools:focus-within {
   --tb-bg: rgba(240, 237, 230, 0.62);
 }
-
-/* viewfinder brackets,
-.lb-tools::before,
-.lb-tools::after {
-  content: "";
-  position: absolute;
-  width: var(--tb-bl);
-  height: var(--tb-bl);
-  border: 0 solid var(--lb-btn-fg);
-  pointer-events: none;
-  transition: width var(--tb-dur) var(--tb-ease), height var(--tb-dur) var(--tb-ease);
-}
-
-.lb-tools::before {
-  top: 0;
-  left: 0;
-  border-width: 1px 0 0 1px;
-}
-
-.lb-tools::after {
-  right: 0;
-  bottom: 0;
-  border-width: 0 1px 1px 0;
-} */
 
 .lb-tool {
   position: relative;
@@ -3429,8 +3129,7 @@ html:not(.dark) #lightbox-fav-btn:hover {
   }
 }
 
-#lightbox-flag-btn:hover,
-#lightbox-flag-btn.reported {
+#lightbox-flag-btn:hover {
   color: var(--error);
 }
 
@@ -3442,15 +3141,6 @@ html:not(.dark) #lightbox-fav-btn:hover {
     --tb-bl: 6px;
   }
 }
-
-/* #lightbox-fav-btn.unfilling #fav-heart {
-    animation: fav-unfill 0.5s ease-out forwards;
-}
-
-@keyframes fav-unfill {
-  0%   { transform: scale(0.95); }
-  100% { transform: scale(1); }
-} */
 
 .multi-badge {
   position: absolute;
@@ -3471,15 +3161,12 @@ html:not(.dark) #lightbox-fav-btn:hover {
   opacity: 0;
 }
 
-/* "new since last update" indicator: gold corner bracket on the card's border,
-   floods --ni-out into the background, fills into a triangle on hover.
-   Both pieces are children of .item, so they ride the hover lift with the card.
-   overflow is opened up for new items only so the bracket + glow can leave the
-   card box (.thumb, .filename and the footer spans already clip themselves). */
+/* "new" corner bracket, floods past the border and fills into a triangle on hover.
+   overflow only opens on new items so the glow can escape the card */
 .item.new-item {
-  --ni-size: 10px;   /* leg length, measured inside the card */
-  --ni-weight: 2px;  /* line thickness */
-  --ni-out: 1px;     /* how far it floods past the border into the background */
+  --ni-size: 10px;   /* leg length inside the card */
+  --ni-weight: 2px;  /* thickness */
+  --ni-out: 1px;     /* how far it spills past the border */
   --ni-len: calc(var(--ni-size) + var(--ni-out));
   overflow: visible;
 }
@@ -3488,7 +3175,7 @@ html:not(.dark) #lightbox-fav-btn:hover {
 .item.new-item::after {
   content: "";
   position: absolute;
-  /* card border is 0.5px, so this puts the outer corner --ni-out beyond it */
+  /* card border is 0.5px */
   top: calc(-0.5px - var(--ni-out));
   left: calc(-0.5px - var(--ni-out));
   box-sizing: border-box;
@@ -3498,7 +3185,7 @@ html:not(.dark) #lightbox-fav-btn:hover {
   pointer-events: none;
 }
 
-/* the bracket: two edges along the corner */
+/* two edges along the corner */
 .item.new-item::before {
   border-top: var(--ni-weight) solid var(--gold);
   border-left: var(--ni-weight) solid var(--gold);
@@ -3508,9 +3195,7 @@ html:not(.dark) #lightbox-fav-btn:hover {
   transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
-/* the triangle: hidden at rest, grows out of the corner on hover.
-   Drawn with a hard-stop gradient instead of clip-path so the glow
-   (drop-shadow) follows the diagonal instead of being clipped away. */
+/* gradient instead of clip-path, so the drop-shadow follows the diagonal */
 .item.new-item::after {
   background: linear-gradient(
     135deg,
@@ -3538,8 +3223,7 @@ html:not(.dark) #lightbox-fav-btn:hover {
   }
 }
 
-/* invisible hover target over the corner bracket; it carries the native title tooltip.
-   Clicks on it are forwarded to the lightbox by the gallery click handler in GEN.py. */
+/* hover target for the title tooltip, clicks are forwarded to the lightbox */
 .item.new-item .new-flag {
   position: absolute;
   top: calc(-0.5px - var(--ni-out));
@@ -3754,7 +3438,7 @@ html.dark .tcw-wrap {
 .ctl-stamp {
   flex: none;
   display: flex;
-  align-items: baseline;          /* the dot sits on the text's baseline, then lifts to the middle of the capitals */
+  align-items: baseline;          /* sit on the baseline, then lift to cap middle */
   gap: 7px;
   margin-left: auto;
   padding-left: 18px;
@@ -3839,8 +3523,7 @@ html.dark .tcw-wrap {
 .lb-translate-time.visible {
   opacity: 1;
 }
-/* glitch-fx.js morph()/hold() on the caption (Translate / Show original): only the looks live here.
-   Same looks as the header's .hid-ch. */
+/* glitch-fx.js caption swaps, same looks as .hid-ch in the header */
 .gfx-morph .gfx-ch.lk-off     { opacity: 0; }
 .gfx-morph .gfx-ch.lk-ghost   { color: var(--gold); opacity: 0.2; }
 .gfx-morph .gfx-ch.lk-dim     { color: var(--gold); opacity: 0.55; }
@@ -3867,7 +3550,6 @@ html.dark .tcw-wrap {
 
 .lb-tweet-caption-wrap.overflowing::after {
   opacity: 1;
-  /* transition: opacity 0.2s; */
 }
 
 .lb-caption-scroll-hint {
@@ -3889,11 +3571,9 @@ html.dark .tcw-wrap {
 
 .lb-tweet-caption-wrap.overflowing .lb-caption-scroll-hint {
   opacity: 1;
-  /* transition: opacity 0.2s; */
 }
 
-/* Translate / Show original: the fade and the chevron ease in or out with the swap. lbCaptionFx puts
-   .caption-fading on the wrap for the length of one swap only, so everywhere else they still switch instantly. */
+/* fade + chevron only animate during a caption swap */
 .lb-tweet-caption-wrap.caption-fading::after,
 .lb-tweet-caption-wrap.caption-fading .lb-caption-scroll-hint {
   transition: opacity 0.4s ease;
@@ -4149,7 +3829,6 @@ html.dark .tcw-wrap {
   letter-spacing: 0.08em;
   color: var(--gold);
   text-transform: uppercase;
-  /* flex: 1; */
 }
 
 .fp-range-readout {
@@ -4217,7 +3896,7 @@ html.dark .tcw-wrap {
   color: var(--text-secondary);
 }
 
-/* faceted filters: a selected option that no longer matches anything under the other filters */
+/* selected filter that currently matches nothing */
 .fp-toggle.active.fp-empty,
 .fp-comember-chip.active.fp-empty {
   opacity: 0.55;
@@ -4300,8 +3979,7 @@ html.dark .tcw-wrap {
   margin: 4px 0;
 }
 
-.fp-dual-slider,
-.fp-single-slider {
+.fp-dual-slider {
   position: relative;
   height: 28px;
   display: flex;
@@ -4393,7 +4071,6 @@ html.dark .tcw-wrap {
   background: var(--bg-deep);
   color: var(--text-primary);
 }
-
 
 .filter-indicator {
   position: absolute;
@@ -4515,8 +4192,7 @@ html.dark .tcw-wrap {
   .fi-meter { display: none; }
 }
 
-/* Light mode: the pale gold has no contrast on the light glass, so the pill uses the deep gold
-   and a more solid surface. */
+/* pale gold disappears on light glass, so use the deep gold */
 html:not(.dark) .filter-indicator {
   color: var(--gold-deep);
   background:
@@ -4529,8 +4205,6 @@ html:not(.dark) .fi-meter { background: rgba(var(--gold-deep-rgb), 0.2); }
 html:not(.dark) .fi-meter i { background: var(--gold-deep); }
 html:not(.dark) .fi-reset { color: var(--gold-deep); opacity: 0.85; }
 html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); }
-
-
 
 #filterBtn.has-filters {
   background: var(--gold-bg);
@@ -4723,7 +4397,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
   font-family: "DM Mono", monospace;
   font-size: 10px;
   color: var(--gold);
-  /* max-width: 200px; */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5130,53 +4803,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
   text-align: center;
 }
 
-.filter-nudge {
-  position: absolute;
-  bottom: calc(100% + 12px);
-  right: -4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  background: var(--gold-bg-nt);
-  border: 0.5px solid var(--gold);
-  border-radius: 3px;
-  font-family: "DM Sans", sans-serif;
-  font-size: 11px;
-  color: var(--gold);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-  z-index: 100;
-}
-
-.filter-nudge::after {
-  content: "";
-  position: absolute;
-  bottom: -5px;
-  right: 20px;
-  width: 8px;
-  height: 8px;
-  background: var(--gold-bg-nt);
-  border-right: 0.5px solid var(--gold);
-  border-bottom: 0.5px solid var(--gold);
-  transform: rotate(45deg);
-}
-
-.filter-nudge i {
-  font-size: 13px;
-}
-
-.filter-nudge.visible {
-  opacity: 1;
-}
-
-.filter-nudge.fade-out {
-  opacity: 0;
-}
-
 .report-modal-overlay {
   position: fixed;
   inset: 0;
@@ -5415,7 +5041,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
   pointer-events: none;
 }
 
-/* submit clicked without a reason: shake the list, outline it and the "required" tag in red */
 .report-reasons.report-needs-reason {
   border-color: var(--error);
   animation: report-shake 0.36s ease;
@@ -5730,7 +5355,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
   min-width: 0; 
 }
 
-
 #lbPostStrip .lb-post-scroll::after {
   top: 0;
   left: auto;
@@ -5862,7 +5486,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
   }
 }
 
-
 #lightbox.source-anim #lbPostCard {
   transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 0.8, 0.3, 1),
     display 0.2s allow-discrete;
@@ -5890,7 +5513,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
     margin-right 0.2s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 
-
 @media (min-width: 1300px) {
   .data-wrapper {
     position: static;
@@ -5902,7 +5524,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
     left: 0;
     z-index: 50;
     pointer-events: auto;
-    /* max-height: 100%; */
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -6042,7 +5663,6 @@ html:not(.dark) .fi-reset:hover { background: rgba(var(--gold-deep-rgb), 0.12); 
 
 .lb-infobar-btn[aria-pressed="true"] {
   color: var(--gold);
-  /* background: var(--gold-bg); */
 }
 
 html:not(.dark) .lb-infobar-btn:hover,
@@ -6209,17 +5829,7 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   height: 4px;
 }
 
-/* parked: the readout + ticks are hidden and the bar lays out exactly as it did before they existed
-   (remove the no-pos class from .lb-infobar in the markup to bring them back) */
-.lb-infobar.no-pos .lb-pos {
-  display: none;
-}
-
-.lb-infobar.no-pos .lb-infobar-text {
-  flex: 1 1 auto;
-}
-
-/* TEMPORARILY HIDDEN: queue readout + ticks. Delete this block to bring them back. */
+/* queue readout + ticks hidden for now, delete this to bring them back */
 .lb-pos {
   display: none;
 }
@@ -6287,7 +5897,6 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   color: var(--error);
   cursor: not-allowed;
 }
-
 
 .hdr-pfp {
   flex: none;
@@ -6377,25 +5986,6 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   border-color: var(--gold-border);
 }
 
-.pfp-tag {
-  margin-top: 8px;
-  text-align: center;
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.pfp-tag span.scr {
-  color: var(--gold);
-}
-
-.pfp-tag span.lock {
-  animation: cd-flicker 0.35s linear 1;
-}
-
 #lightbox.details-closed.source-closed .lb-content,
 #lightbox.details-closed.source-none .lb-content {
   margin-left: 0;
@@ -6427,8 +6017,7 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   color: var(--gold);
 }
 
-/* ---- Lightbox face boxes: hover a member chip, hover a face, or use the toolbar toggle (B) ----
-   Each face carries its own colour (--c / --cr, set from JS, same palette as the desktop tool). */
+/* face boxes. --c / --cr are set per face from JS */
 .lb-tool[hidden] {
   display: none;
 }
@@ -6464,7 +6053,6 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 16px rgba(var(--cr), 0.4);
 }
 
-/* corner brackets on the active face, like the selected box in the desktop tool */
 .lb-face::before {
   content: "";
   position: absolute;
@@ -6532,11 +6120,10 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
   border-color: rgba(var(--cr, var(--gold-rgb)), 0.6);
 }
 
-/* Lightbox open cue (see lbSpotPlay in GEN.py): faint dim + soft blur outside a circle around the face,
-   fading out. --cx/--cy (face centre, px) and --r0/--r1 (clear core / fully dimmed radius, px) are set from JS. */
+/* lightbox open cue (lbSpotPlay). --cx/--cy and --r0/--r1 are set from JS */
 #lbSpot {
-  --dim: 0.30;
-  --blur: 1.5px;
+  --dim: 0.20;
+  --blur: 2px;
   --cx: 50%; --cy: 50%; --r0: 0px; --r1: 0px;
   position: absolute;
   left: 0;
@@ -6554,7 +6141,7 @@ html:not(.dark) .lb-infobar-btn[aria-pressed="true"] {
 }
 
 #lbSpot.on {
-  animation: lb-spot 2000ms ease-out both;
+  animation: lb-spot 1500ms ease-out both;
 }
 
 @keyframes lb-spot {

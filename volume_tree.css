@@ -524,12 +524,13 @@ html.loading, body.loading { overflow: hidden; }
 .cl-photos i { font-size: 12px; line-height: 1; }
 .cl-head:hover .cl-photos, .cl-entry.open .cl-photos { color: var(--gold); }
 
-.cl-media { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.cl-media { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin: 10px 0 4px; }
 
 .cl-thumb {
   flex: none;
   width: 72px;
   height: 54px;
+  max-width: 100%;
   padding: 0;
   overflow: hidden;
   background: var(--bg);
@@ -537,7 +538,7 @@ html.loading, body.loading { overflow: hidden; }
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.cl-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; transition: opacity 0.15s; }
+.cl-thumb img, .cl-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; transition: opacity 0.15s; }
 .cl-thumb { position: relative; }
 .cl-thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; transition: opacity 0.15s; }
 .cl-thumb.frozen img { position: absolute; inset: 0; visibility: hidden; }
@@ -552,7 +553,11 @@ html.loading, body.loading { overflow: hidden; }
   pointer-events: none;
 }
 .cl-thumb:hover { border-color: var(--gold-border); }
-.cl-thumb:hover img { opacity: 1; }
+.cl-thumb:hover img, .cl-thumb:hover video { opacity: 1; }
+.cl-thumb.auto-h img, .cl-thumb.auto-h video, .cl-thumb.auto-h canvas { height: auto; }
+.cl-thumb.auto-h { height: auto; }
+.cl-thumb.auto-w { width: auto; }
+.cl-thumb.auto-w img, .cl-thumb.auto-w video, .cl-thumb.auto-w canvas { width: auto; }
 
 .cl-viewer {
   display: none;
@@ -627,10 +632,10 @@ html.loading, body.loading { overflow: hidden; }
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.cl-viewer-th img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.5; transition: opacity 0.15s; }
-.cl-viewer-th:hover img { opacity: 0.85; }
+.cl-viewer-th img, .cl-viewer-th video { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.5; transition: opacity 0.15s; }
+.cl-viewer-th:hover img, .cl-viewer-th:hover video { opacity: 0.85; }
 .cl-viewer-th.active { border-color: var(--gold); }
-.cl-viewer-th.active img { opacity: 1; }
+.cl-viewer-th.active img, .cl-viewer-th.active video { opacity: 1; }
 
 @media (max-width: 700px) {
   .cl-viewer { padding: 56px 8px 16px; }
@@ -639,12 +644,9 @@ html.loading, body.loading { overflow: hidden; }
   .cl-viewer-next { left: 54px; right: auto; }
 }
 
-/* ===== Touch devices: scroll the content, not the page =====
-   On iPad/iPhone a position: fixed footer is pinned to the browser's layout viewport, which drifts
-   away from the visible area while the page itself scrolls (bars collapsing, rubber-banding,
-   zoom), so the footer ended up floating mid-page. The gallery pages never had this because the
-   page doesn't scroll there: the content scrolls inside its own box. Same here, on touch screens
-   only (desktop keeps normal page scrolling, so the wheel still works over the sidebar). */
+/* touch devices: scroll the content, not the page - a position:fixed footer drifts out of the
+   visible area on iPad/iPhone while the page scrolls (bars collapsing, rubber-banding, zoom).
+   desktop keeps normal page scrolling. */
 @media (hover: none) and (pointer: coarse) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .all {

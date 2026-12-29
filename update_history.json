@@ -22314,5 +22314,409 @@
         ]
       }
     ]
+  },
+  {
+    "timestamp": "261228 6:32:15 PM",
+    "total": 15337,
+    "groups": [
+      {
+        "name": "ITZY",
+        "total": 6955,
+        "members": [
+          {
+            "name": "RYUJIN",
+            "count": 2187
+          },
+          {
+            "name": "YEJI",
+            "count": 1448
+          },
+          {
+            "name": "YUNA",
+            "count": 1343
+          },
+          {
+            "name": "CHAERYEONG",
+            "count": 1166
+          },
+          {
+            "name": "LIA",
+            "count": 811
+          }
+        ]
+      },
+      {
+        "name": "IVE",
+        "total": 2751,
+        "members": [
+          {
+            "name": "WONYOUNG",
+            "count": 760
+          },
+          {
+            "name": "YUJIN",
+            "count": 601
+          },
+          {
+            "name": "GAEUL",
+            "count": 456
+          },
+          {
+            "name": "LIZ",
+            "count": 335
+          },
+          {
+            "name": "LEESEO",
+            "count": 333
+          },
+          {
+            "name": "REI",
+            "count": 266
+          }
+        ]
+      },
+      {
+        "name": "TWICE",
+        "total": 1231,
+        "members": [
+          {
+            "name": "NAYEON",
+            "count": 421
+          },
+          {
+            "name": "JEONGYEON",
+            "count": 292
+          },
+          {
+            "name": "SANA",
+            "count": 275
+          },
+          {
+            "name": "TZUYU",
+            "count": 58
+          },
+          {
+            "name": "DAHYUN",
+            "count": 50
+          },
+          {
+            "name": "MINA",
+            "count": 48
+          },
+          {
+            "name": "MOMO",
+            "count": 38
+          },
+          {
+            "name": "JIHYO",
+            "count": 27
+          },
+          {
+            "name": "CHAEYOUNG",
+            "count": 22
+          }
+        ]
+      },
+      {
+        "name": "AESPA",
+        "total": 870,
+        "members": [
+          {
+            "name": "KARINA",
+            "count": 352
+          },
+          {
+            "name": "WINTER",
+            "count": 297
+          },
+          {
+            "name": "NINGNING",
+            "count": 121
+          },
+          {
+            "name": "GISELLE",
+            "count": 100
+          }
+        ]
+      },
+      {
+        "name": "LOONA",
+        "total": 811,
+        "members": [
+          {
+            "name": "HEEJIN",
+            "count": 204
+          },
+          {
+            "name": "YVES",
+            "count": 155
+          },
+          {
+            "name": "KIMLIP",
+            "count": 115
+          },
+          {
+            "name": "JINSOUL",
+            "count": 105
+          },
+          {
+            "name": "CHOERRY",
+            "count": 98
+          },
+          {
+            "name": "HYUNJIN",
+            "count": 45
+          },
+          {
+            "name": "GOWON",
+            "count": 39
+          },
+          {
+            "name": "CHUU",
+            "count": 25
+          },
+          {
+            "name": "OLIVIA",
+            "count": 18
+          },
+          {
+            "name": "HASEUL",
+            "count": 7
+          }
+        ]
+      },
+      {
+        "name": "NEWJEANS",
+        "total": 760,
+        "members": [
+          {
+            "name": "HAERIN",
+            "count": 189
+          },
+          {
+            "name": "HANNI",
+            "count": 160
+          },
+          {
+            "name": "MINJI",
+            "count": 160
+          },
+          {
+            "name": "DANIELLE",
+            "count": 149
+          },
+          {
+            "name": "HYEIN",
+            "count": 102
+          }
+        ]
+      },
+      {
+        "name": "RED VELVET",
+        "total": 592,
+        "members": [
+          {
+            "name": "WENDY",
+            "count": 365
+          },
+          {
+            "name": "SEULGI",
+            "count": 75
+          },
+          {
+            "name": "YERI",
+            "count": 67
+          },
+          {
+            "name": "IRENE",
+            "count": 50
+          },
+          {
+            "name": "JOY",
+            "count": 35
+          }
+        ]
+      },
+      {
+        "name": "A2OLITE",
+        "total": 511,
+        "members": [
+          {
+            "name": "OA",
+            "count": 95
+          },
+          {
+            "name": "AIJING",
+            "count": 86
+          },
+          {
+            "name": "AYUNE",
+            "count": 66
+          },
+          {
+            "name": "VORA",
+            "count": 65
+          },
+          {
+            "name": "MERCI",
+            "count": 61
+          },
+          {
+            "name": "RADA",
+            "count": 61
+          },
+          {
+            "name": "HIMEKI",
+            "count": 40
+          },
+          {
+            "name": "YOUNG",
+            "count": 27
+          },
+          {
+            "name": "XILI",
+            "count": 10
+          }
+        ]
+      },
+      {
+        "name": "ILLIT",
+        "total": 383,
+        "members": [
+          {
+            "name": "IROHA",
+            "count": 140
+          },
+          {
+            "name": "MINJU",
+            "count": 90
+          },
+          {
+            "name": "WONHEE",
+            "count": 60
+          },
+          {
+            "name": "MOKA",
+            "count": 54
+          },
+          {
+            "name": "YUNAH",
+            "count": 39
+          }
+        ]
+      },
+      {
+        "name": "FROMIS",
+        "total": 302,
+        "members": [
+          {
+            "name": "NAKYUNG",
+            "count": 80
+          },
+          {
+            "name": "CHAEYOUNG",
+            "count": 77
+          },
+          {
+            "name": "JIHEON",
+            "count": 59
+          },
+          {
+            "name": "HAYOUNG",
+            "count": 57
+          },
+          {
+            "name": "JIWON",
+            "count": 24
+          },
+          {
+            "name": "SOYEON",
+            "count": 3
+          },
+          {
+            "name": "GYURI",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "name": "IU",
+        "total": 83,
+        "members": [
+          {
+            "name": "IU",
+            "count": 83
+          }
+        ]
+      },
+      {
+        "name": "STAYC",
+        "total": 49,
+        "members": [
+          {
+            "name": "YOON",
+            "count": 15
+          },
+          {
+            "name": "SEEUN",
+            "count": 11
+          },
+          {
+            "name": "SUMIN",
+            "count": 10
+          },
+          {
+            "name": "J",
+            "count": 6
+          },
+          {
+            "name": "ISA",
+            "count": 5
+          },
+          {
+            "name": "SIEUN",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "name": "UNIS",
+        "total": 39,
+        "members": [
+          {
+            "name": "HYEONJU",
+            "count": 20
+          },
+          {
+            "name": "KOTOKO",
+            "count": 5
+          },
+          {
+            "name": "ELISIA",
+            "count": 3
+          },
+          {
+            "name": "NANA",
+            "count": 3
+          },
+          {
+            "name": "GEHLEE",
+            "count": 2
+          },
+          {
+            "name": "SEOWON",
+            "count": 2
+          },
+          {
+            "name": "YOONA",
+            "count": 2
+          },
+          {
+            "name": "YUNHA",
+            "count": 2
+          }
+        ]
+      }
+    ]
   }
 ]

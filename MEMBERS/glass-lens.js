@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    // ------------------------------------------------------------------ shared GLSL
+    // shared GLSL
     // Bevel profile h(x) = (1 - (1-x)^4)^(1/4): flat in the middle, steep at the rim. x = 0 at the edge, 1 once
     // you are `bwE` pixels inside it. Returns the surface normal; nOut is the 2D outward direction.
     const BEVEL_GLSL = `
@@ -39,7 +39,7 @@
         return p;
     }
 
-    // ------------------------------------------------------------------ zoom lens
+    // zoom lens
     // Sizes are fractions of the lens radius, so the look holds at any lens size.
     const LENS_DEFAULTS = {
         bevel: 0.22,      // bevel width
@@ -163,8 +163,8 @@
         let texReady = false;
         let img;
 
-        // Canvas pixel size follows the container * devicePixelRatio. Everything in render() is scaled by the
-        // actual canvas/CSS ratio, so it stays right even if something else resizes the canvas.
+        // canvas px = container * dpr; render() scales by the actual canvas/CSS ratio, so it stays
+        // correct even if something else resizes the canvas.
         function resize() {
             const rect = container.getBoundingClientRect();
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -262,7 +262,7 @@
 
     window.GlassLens = { init };
 
-    // ------------------------------------------------------------------ open cue
+    // open cue
     // Frosted sheet with a liquid-glass hole that opens from the face and expands until the sheet is gone.
     // The canvas is transparent wherever the effect is off, and its alpha is the effect amount, so it fades in
     // and out over the real <img> with no visible swap.
@@ -275,6 +275,11 @@
         wob: 0.08,                     // liquid wobble of the edge
         shadow: 0.0,
         dur: 10000,                     // ms
+        // edge exit: the rim thins out and is gone before it touches the image border
+        exit: 1,                       // 1 = on, 0 = old ending
+        gap: 20,                       // CSS px from the border where the rim is fully gone
+        zone: 120,                     // CSS px before that over which it shrinks
+        curve: 1,                      // >1 starts thinning early, <1 holds on then drops
         // start radius, in face heights: small faces get `far`, big faces `close`, smoothly in between
         far: 2.6, close: 0.8, sizeFar: 0.06, sizeClose: 0.30, minR: 0.16,   // minR: share of the image's short side
         maxDpr: 2, maxPx: 2600         // render resolution caps
@@ -286,7 +291,8 @@
         uniform sampler2D u_tex;
         uniform vec2 u_res, u_face;
         uniform float u_r, u_bw, u_thick, u_ior, u_disp, u_ca, u_fin, u_fout, u_dim, u_spec, u_light,
-                      u_wob, u_shadow, u_amp, u_time, u_lodMax;
+                      u_wob, u_shadow, u_amp, u_time, u_lodMax,
+                      u_exit, u_gap, u_zone, u_curve;
         out vec4 o;
 
         float lodFor(float px) { return clamp(log2(max(px, 1.0)), 0.0, u_lodMax); }
@@ -308,11 +314,15 @@
             float a = atan(p.y, p.x);
             float R = u_r * (1.0 + u_wob * (sin(3.0 * a + u_time * 2.3) + 0.6 * sin(5.0 * a - u_time * 1.7)));
             float sd = L - R;
-            float bwE = max(min(u_bw, R), 1.0);
+            // k: 1 in open picture, falling to 0 within u_gap of the nearest border
+            float border = min(min(fp.x, u_res.x - fp.x), min(fp.y, u_res.y - fp.y));
+            float k = mix(1.0, pow(smoothstep(u_gap, u_gap + max(u_zone, 1.0), border), u_curve), u_exit);
+            float bwE = max(min(u_bw, R) * k, 1.0);
+            float thick = u_thick * k;
             float inside = 1.0 - smoothstep(-0.75, 0.75, sd);
             float x, h;
-            vec3 N = bevelNormal(sd, n, bwE, u_thick, x, h);
-            float travel = u_thick * (0.3 + 0.7 * h);
+            vec3 N = bevelNormal(sd, n, bwE, thick, x, h);
+            float travel = thick * (0.3 + 0.7 * h);
 
             vec3 I = vec3(0.0, 0.0, -1.0);
             vec3 rr = refract(I, N, 1.0 / (u_ior - u_disp));
@@ -324,7 +334,7 @@
                               tap(fp + rb.xy / max(-rb.z, 0.05) * travel * (1.0 + u_ca), lod).b);
 
             vec3 outCol = frost(fp, u_fout * u_amp) * (1.0 - u_dim * u_amp);
-            float sh = u_shadow * u_amp * exp(-max(sd, 0.0) / (u_bw * 0.7 + 1.0)) * 0.5;
+            float sh = u_shadow * u_amp * exp(-max(sd, 0.0) / (u_bw * 0.7 + 1.0)) * 0.5 * k;
             outCol *= 1.0 - sh * (1.0 - inside);
 
             vec2 Ld = vec2(cos(u_light), -sin(u_light));
@@ -332,8 +342,10 @@
             float hl = pow(max(dot(n, Ld), 0.0), 3.0) + 0.55 * pow(max(dot(n, -Ld), 0.0), 3.0);
             float edge = 1.0 - smoothstep(0.0, 1.8, -sd);
             vec3 col = mix(outCol, inCol, inside);
-            col += (hl * rim * 0.9 + edge * 0.18) * u_spec * inside;
-            o = vec4(col, u_amp);   // alpha = effect amount: composites to mix(image, effect, amp)
+            col += (hl * rim * 0.9 + edge * 0.18) * u_spec * inside * k;
+            // near the rim the sheet clears with it, so no hard cut is left behind
+            float nearRim = 1.0 - smoothstep(0.0, u_bw + 1.0, abs(sd));
+            o = vec4(col, u_amp * mix(1.0, k, nearRim));   // alpha = effect amount: composites to mix(image, effect, amp)
         }`;
 
     const Cue = (function () {
@@ -356,7 +368,8 @@
                 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return (ok = false);
                 gl.useProgram(prog);
                 ['u_tex', 'u_res', 'u_face', 'u_r', 'u_bw', 'u_thick', 'u_ior', 'u_disp', 'u_ca', 'u_fin', 'u_fout',
-                 'u_dim', 'u_spec', 'u_light', 'u_wob', 'u_shadow', 'u_amp', 'u_time', 'u_lodMax']
+                 'u_dim', 'u_spec', 'u_light', 'u_wob', 'u_shadow', 'u_amp', 'u_time', 'u_lodMax',
+                 'u_exit', 'u_gap', 'u_zone', 'u_curve']
                     .forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
                 gl.bindVertexArray(gl.createVertexArray());
                 scratch = document.createElement('canvas');
@@ -446,6 +459,15 @@
             gl.uniform1f(U.u_shadow, CUE.shadow);
             gl.uniform1f(U.u_lodMax, Math.floor(Math.log2(Math.max(cw, ch))));
 
+            gl.uniform1f(U.u_exit, CUE.exit);
+            gl.uniform1f(U.u_gap, CUE.gap * s);
+            gl.uniform1f(U.u_zone, CUE.zone * s);
+            gl.uniform1f(U.u_curve, CUE.curve);
+            // radius at which no rim is left inside the gap, so the cue can end there
+            const reach = Math.hypot(Math.max(Math.max(fx, r.width - fx) - CUE.gap, 0),
+                                     Math.max(Math.max(fy, r.height - fy) - CUE.gap, 0));
+            const endR = Math.min(maxR, (reach + CUE.bw) / Math.max(1 - 1.6 * CUE.wob, 0.5));
+
             canvas.style.display = 'block';
             const t0 = performance.now();
 
@@ -455,14 +477,15 @@
                 if (opts.shouldContinue && !opts.shouldContinue()) { stop(); return; }
                 const t = Math.min(Math.max((now - t0) / CUE.dur, 0), 1);
                 const R = R0 + (maxR - R0) * easeOut(t);
-                const amp = ss(0, 0.06, t) * (1 - ss(0.85, 1, t));
+                const out = CUE.exit ? ss(endR - Math.max(CUE.zone, 60) * 1.5, endR, R) : 0;
+                const amp = ss(0, 0.06, t) * (1 - ss(0.85, 1, t)) * (1 - out);
                 gl.uniform1f(U.u_r, R * s);
                 gl.uniform1f(U.u_amp, amp);
                 gl.uniform1f(U.u_time, performance.now() / 1000);
                 gl.clearColor(0, 0, 0, 0);
                 gl.clear(gl.COLOR_BUFFER_BIT);
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
-                if (t < 1) raf = requestAnimationFrame(frame);
+                if (t < 1 && !(CUE.exit && R >= endR)) raf = requestAnimationFrame(frame);
                 else stop();
             }
             raf = requestAnimationFrame(frame);

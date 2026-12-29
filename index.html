@@ -2,10 +2,20 @@
 <html lang="en">
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=0.7, minimum-scale=0.2, user-scalable=yes, viewport-fit=cover">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">  
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">  
   <link rel="icon" href="favicon.ico" type="image/x-icon">
 
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://terril.duckdns.org">
+<script>
+window.HIST_P = fetch('update_history.json', { cache: "no-cache" }).then(res => res.json());
+window.HIST_P.catch(err => console.error('Failed to load update history:', err));
+window.HERO_P = Promise.all([
+  fetch('member_latest_images.json', { cache: "no-cache" }).then(r => r.json()),
+  fetch('member_latest_faces.json', { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+]);
+window.HERO_P.catch(() => {});   // buildHero reports the failure
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&display=swap" rel="stylesheet">
@@ -20,17 +30,16 @@ try {
   document.documentElement.classList.toggle('dark', theme === 'dark');
 } catch(e) {}
 </script>
-<script src="log.js?v=r17a01"></script>
-<script src="i18n.js?v=r17a01"></script>
+<script src="log.js?v=7078c81ef3"></script>
+<script src="i18n.js?v=a4bb88625c"></script>
 <script src="sound-fx.js?v=a592b97ef0"></script>
 <script src="accent-theme.js?v=6de7bee351"></script>
-<script src="typer.js?v=r13a01"></script>
-<script src="glitch-fx.js?v=r14a03"></script>
-<!-- <script src="scroll-fx.js?v=b1b95d12b5"></script> -->
+<script src="typer.js?v=3cc2af8317"></script>
+<script src="glitch-fx.js?v=6429b72d7c"></script>
 
 <title>Home</title>
 
-<link rel="stylesheet" href="index_style.css?v=r22a02" defer>
+<link rel="stylesheet" href="index_style.css?v=6fad32b1c8" defer>
 </head>
 <body>
 <div id="page-loader">
@@ -137,17 +146,6 @@ body.loading {
       </a>
     </div>
 
-    <!-- 
-    <div class="links-row">
-      <span id="discordText" class="discord-tooltip-wrapper">
-        Discord
-        <span class="discord-tooltip">@terril</span>
-        <span id="copyMessage">Copied!</span>
-      </span>
-    </div>
-    -->
-
-    <!-- <div class="mobile-note">Layout may not display well on mobile.</div> -->
   </div>
 </div>
 
@@ -165,7 +163,6 @@ body.loading {
       <div class="feature-item"><i class="ti ti-layout-grid"></i><span>Grid / masonry layouts</span></div>
       <div class="feature-item"><i class="ti ti-users"></i><span>Filter by other members</span></div>
       <div class="feature-item"><i class="ti ti-brain"></i><span>CLIP Visual search</span></div>
-      <!-- <div class="feature-item"><i class="ti ti-layout-rows"></i><span>Filter by orientation</span></div> -->
       <div class="feature-item"><i class="ti ti-adjustments-horizontal"></i><span>Size & resolution filters</span></div>
       <div class="feature-item"><i class="ti ti-zoom-in"></i><span>Ctrl+click to magnify</span></div>
       <div class="feature-item"><i class="ti ti-download"></i><span>Download full resolution</span></div>
@@ -225,59 +222,7 @@ body.loading {
   </div>
 </div>
 
-<script>
-function executeScripts(container) {
-  const scripts = container.querySelectorAll("script");
-  scripts.forEach(oldScript => {
-    const newScript = document.createElement("script");
-    if (oldScript.src) {
-      newScript.src = oldScript.src;
-    } else {
-      newScript.textContent = oldScript.textContent;
-    }
-    document.body.appendChild(newScript);
-    oldScript.remove();
-  });
-}
-  
-async function loadAuthHTML() {
-  const container = document.getElementById("auth-container");
-  const res = await fetch("auth.html", { cache: "no-cache" });
-  const html = await res.text();
-  container.innerHTML = html;
-  executeScripts(container);
-}
-async function loadTopbarHTML() {
-    const container = document.getElementById("topbar-container");
-    const res = await fetch("topbar.html", { cache: "no-cache" });
-    const html = await res.text();
-    container.innerHTML = html;
-    executeScripts(container);
-}
-async function loadSidebarHTML() {
-    const container = document.getElementById("sidebar-container");
-    const res = await fetch("sidebar.html", { cache: "no-cache" });
-    const html = await res.text();
-    container.innerHTML = html;
-    rewriteSidebarLinks(container, res.url);
-    executeScripts(container);
-}
-async function loadFooterHTML() {
-    const container = document.getElementById("footer-container");
-    const res = await fetch("footer.html", { cache: "no-cache" });
-    const html = await res.text();
-    container.innerHTML = html;
-    executeScripts(container);
-}
-
-function rewriteSidebarLinks(container, sidebarUrl) {
-    const siteRoot = new URL(".", sidebarUrl);
-    container.querySelectorAll('a[href^="/"]').forEach(a => {
-        const path = a.getAttribute("href").slice(1);
-        a.setAttribute("href", new URL(path, siteRoot).pathname);
-    });
-}
-</script>
+<script src="partials.js?v=a52a23544a"></script>
 
 
 
@@ -343,29 +288,6 @@ if (button) {
 </div>
 
 <script>
-  /* Discord temporarily removed from the page. Functionality preserved for easy restore.
-  const discordText = document.getElementById('discordText');
-  const copyMessage = document.getElementById('copyMessage');
-  const discordUsername = '@terril';
-
-  discordText.addEventListener('click', () => {
-    navigator.clipboard.writeText(discordUsername).then(() => {
-      copyMessage.classList.add('show');
-      setTimeout(() => {
-        copyMessage.classList.remove('show');
-      }, 1500);
-    });
-  });
-  */
-
-/* ---------- Shared data ---------- */
-window.HIST_P = fetch('update_history.json', { cache: "no-cache" })
-  .then(res => res.json());
-window.HIST_P.catch(err => console.error('Failed to load update history:', err));
-
-/* ---------- Drawer (full update log / all recent uploads) ----------
-   The page itself never scrolls inside a box any more: the bento panels show what fits,
-   and "more" opens this drawer, which is the only place with its own scroll. */
 window.HomeDrawer = (function () {
   const root = document.getElementById('home-drawer');
   if (!root) return null;
@@ -400,7 +322,7 @@ window.HomeDrawer = (function () {
         scroller.scrollTop = 0;
       }
       scroller.dispatchEvent(new Event('scroll'));
-      scroller.focus({ preventScroll: true });   // arrow keys / space scroll the drawer, not the page
+      scroller.focus({ preventScroll: true });
     });
     play('heavy_click');
   }
@@ -414,13 +336,12 @@ window.HomeDrawer = (function () {
   }
 
   root.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
-  // Keep the page behind still without touching its overflow (that would jump it to the top):
-  // wheel/touch only does something inside the drawer's own scroller, which never chains out.
+  // blocking overflow would jump the page to the top; only stop wheel/touch outside the scroller
   const outsideScroller = e => !e.target.closest('.hd-view');
   root.addEventListener('wheel', e => { if (outsideScroller(e)) e.preventDefault(); }, { passive: false });
   root.addEventListener('touchmove', e => { if (outsideScroller(e)) e.preventDefault(); }, { passive: false });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !root.hidden) close(); });
-  panel.addEventListener('keydown', e => {          // keep Tab inside the drawer
+  panel.addEventListener('keydown', e => {
     if (e.key !== 'Tab') return;
     const f = Array.from(panel.querySelectorAll('a[href], button:not([hidden])')).filter(x => x.offsetParent);
     if (!f.length) return;
@@ -431,12 +352,7 @@ window.HomeDrawer = (function () {
   return { open, close, register(view, def) { builders[view] = def; } };
 })();
 
-/* ---------- Update log ---------- */
-/* Colour = compared with the usual, same meaning as the console movers: each row's marker and total
-   go from gold (about usual) toward green (bigger than usual) or red (smaller).
-   Group rows: this update's total for the group vs its average over the `window` updates before it.
-   Earlier rows: that update's total vs the `window` updates before that one.
-   hi / lo = the ratio where the colour is fully green / fully red. */
+// row colour: gold = usual, green = above, red = below; hi/lo = fully green/red ratios
 const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
 
 (function () {
@@ -460,7 +376,6 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     return h;
   }
 
-  // Full log (drawer) - same markup as before, so the sticky heads / blur still apply.
   function buildFull(history) {
     if (!fullList) return;
     const total = history.length;
@@ -483,7 +398,6 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     });
   }
 
-  // Hide rows that would be cut off, in both lists (the group list only gives way on short cards).
   function fitList(list) {
     const rows = Array.from(list.children);
     rows.forEach(r => { r.hidden = false; });
@@ -508,15 +422,14 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     const total = history.length;
     const latest = history[total - 1];
 
-    // Latest update: one row per group, then one row per earlier update. Both lists share the
-    // same three columns (label | meter | total) so every meter starts and ends at the same x.
+    // both lists share the same columns so the meters line up
     const meter = pct => {
       const bar = el('span', 'ul-bar');
       const fill = el('i'); fill.style.width = pct.toFixed(1) + '%';
       bar.appendChild(fill);
       return bar;
     };
-    // usual = mean of the `window` values before index i (missing = 0); null when there is no history
+    // mean of the prior `window` values; null if none
     const usual = (i, valueAt) => {
       const from = Math.max(0, i - UL_TONE.window);
       if (i <= from) return null;
@@ -524,7 +437,6 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
       for (let j = from; j < i; j++) t += valueAt(j) || 0;
       return t / (i - from);
     };
-    // sets --ul-c on the row and adds "x1.8 usual" to its tooltip
     function tone(row, value, avg) {
       if (avg == null || avg <= 0) return;
       const r = (value || 0) / avg;
@@ -590,13 +502,11 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
   });
 })();
 
-/* Blur on the full log in the drawer: blocks in the upper part of the drawer are sharp,
-   and blur only ramps in toward the bottom edge. Measured against the drawer's own height,
-   so it behaves the same on small and large screens. */
+// blur ramps in toward the bottom of the drawer, as a fraction of its height
 (function () {
   const MAX_BLUR = 1.5;
-  const SHARP_UNTIL = 0.55;   // fraction of the drawer height that is always sharp
-  const FULL_BLUR_AT = 0.95;  // fraction where blur reaches MAX_BLUR
+  const SHARP_UNTIL = 0.55;
+  const FULL_BLUR_AT = 0.95;
   const list = document.getElementById('hd-log');
   if (!list) return;
 
@@ -635,7 +545,15 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
 </script>
 
 <script>
-/* ---------- Recent uploads: show what fits, last tile opens the rest ---------- */
+// early: the fetch below can resolve before later script blocks run
+function shuffle(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
 (function () {
   const box = document.querySelector('.recent-gallery-box');
   if (!box) return;
@@ -650,8 +568,7 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     box.appendChild(more);
   }
 
-  // Pick the column count whose tiles, stretched to fill the panel height exactly,
-  // come closest to a 4:5 portrait. Rows always fill the box, so there is no empty band.
+  // columns that fill the panel height with tiles closest to 4:5
   const TILE_MIN_W = 84, TILE_MAX_W = 200, TARGET_W = 120, TARGET_RATIO = 1.25, RATIO_MIN = 0.95, RATIO_MAX = 1.6;
   function layout(W, H, gap) {
     let best = null;
@@ -662,9 +579,8 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
       const rows = Math.max(1, Math.round((H + gap) / (tw * TARGET_RATIO + gap)));
       const th = (H - gap * (rows - 1)) / rows;
       const ratio = th / tw;
-      // prefer ratios in range, then closeness to 4:5
       const score = Math.abs(Math.log(ratio / TARGET_RATIO))
-        + 0.35 * Math.abs(Math.log(tw / TARGET_W))          // gently prefer ~TARGET_W wide tiles
+        + 0.35 * Math.abs(Math.log(tw / TARGET_W))
         + (ratio < RATIO_MIN || ratio > RATIO_MAX ? 10 : 0);
       if (!best || score < best.score) best = { cols, rows, th, score };
     }
@@ -705,12 +621,12 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     .then(text => {
       html = text;
       box.innerHTML = html;
-      // Random order on every load so the same few aren't always on screen. The drawer is
-      // built from `html`, so the full list there stays newest-first.
+      box.querySelectorAll('img').forEach(i => { i.fetchPriority = 'low'; });
+      // random order on screen; the drawer keeps the newest-first order
       tiles = shuffle(Array.from(box.querySelectorAll('a')));
       tiles.forEach(t => box.appendChild(t));
       makeMore();
-      fit();                                   // same task as the insert, so hidden tiles never start loading
+      fit();                                   // before hidden tiles start loading
       if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(box);
       else window.addEventListener('resize', fit);
       if (window.HomeDrawer) {
@@ -735,8 +651,7 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
   const updates = document.querySelector('.update-history');
   if (!left || !recent || !updates) return;
 
-  // Side by side with the left column: match its height. Stacked under it (smaller screens):
-  // use --bento-stack-h from the CSS.
+  // match the left column's height; --bento-stack-h when stacked
   function syncBentoHeights() {
     const lr = left.getBoundingClientRect(), rr = recent.getBoundingClientRect();
     let h = lr.height;
@@ -822,6 +737,7 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';
+    img.fetchPriority = 'low';
     img.onerror = () => img.remove();
     img.src = BDAY_IMG_BASE + encodeURIComponent(b.group + '_' + b.member) + BDAY_IMG_EXT;
     return img;
@@ -1033,6 +949,7 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';
+    img.fetchPriority = 'low';
     img.onload = () => a.classList.add('is-loaded');
     img.onerror = () => { img.remove(); a.classList.add('is-loaded'); };
     img.dataset.src = IMG_ORIGIN + '/' + encodeURIComponent(e.g) + '/' + encodeURIComponent(e.m) + '/thumbs/' + encodeURIComponent(e.f.replace(/[.][^.]+$/, '') + '.webp');
@@ -1171,13 +1088,12 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
     }
 
     function highlight(year) {
-      // with a year picked, the grid only holds that year: hovering another bar has nothing to light
+      // with a year filter on, other bars have nothing to highlight
       if (filterYear) year = null;
       grid.classList.toggle('has-hl', !!year);
       grid.querySelectorAll('.otd-tile').forEach(t => t.classList.toggle('is-hl', !!year && t.dataset.year === year));
     }
-    // Moving across the gaps between bars keeps the last year lit; only leaving the row clears it,
-    // after a short pause so sliding off and back on doesn't flash every tile.
+    // keep the last year lit across gaps; clear shortly after leaving the row
     let hlYear = null, hlClear = 0;
     yearsEl.addEventListener('mouseover', e => {
       const b = e.target.closest('.otd-yb'); if (!b) return;
@@ -1235,37 +1151,17 @@ const UL_TONE = { window: 10, hi: 2, lo: 0.35 };
 document.documentElement.classList.add('loading');
 document.body.classList.add('loading');
 window.addEventListener('DOMContentLoaded', async () => {
-  await loadTopbarHTML();
-  await loadSidebarHTML();
-  await loadAuthHTML();
-  await loadFooterHTML();
+  const assets = await SitePartials.load();
 
-  buildHero();
-  buildStatStrip();
-  checkLogin();
-  loadFavorites();
+  // one failing step must not leave the page loader up
+  const run = step => { try { return step(); } catch (e) { console.error(e); } };
+  const statStrip = run(() => buildStatStrip());
+  run(() => checkLogin());
+  run(() => loadFavorites());
 
-await Promise.race([
-    document.fonts.ready,
-    new Promise(resolve => setTimeout(resolve, 4000))
-]);
-
-setTimeout(() => {
-    const loader = document.getElementById('page-loader');
-    loader.classList.add('dismissing');
-    
-  const cleanup = () => {
-      loader.remove();
-      setTimeout(() => {
-          document.body.classList.remove('loading');
-          document.documentElement.classList.remove('loading');
-      }, 100);
-  };
-
-
-    loader.addEventListener('transitionend', cleanup, { once: true });
-    setTimeout(cleanup, 5000); // fallback in case transitionend doesn't fire
-}, 450);
+  // wait for strip + partials + fonts (4s max)
+  await SitePartials.ready([statStrip, ...assets]);
+  SitePartials.dismissLoader();
 });
 </script>
 
@@ -1284,10 +1180,7 @@ function relativeTime(date) {
   return 'just now';
 }
 
-/* ---------- Home search: big "find a member" box in the stat strip ----------
-   Same matching as the sidebar filter (English, Hangul, half-typed jamo, initials), same
-   typing-engine placeholder, but shows a short result list and jumps to a member page. */
-// Theme toggle: flag the switch for two frames so colour transitions don't lag behind the page.
+// flag briefly so colour transitions don't lag
 (function () {
   const root = document.documentElement;
   let dark = root.classList.contains('dark');
@@ -1311,7 +1204,6 @@ function buildHomeSearch() {
   const jm = s => (I ? I.jamo(s) : s);
   const cho = s => (I ? I.choseong(s) : s);
   const koOf = en => (I ? I.ko(en) : '');
-  // lower-case + accents/dashes/punctuation stripped, on both query and names (see I18n.fold)
   const fold = s => (I && I.fold ? I.fold(s) : String(s).toLowerCase());
   const INITIALS = /^[ㄱ-ㅎ]+$/;
 
@@ -1349,13 +1241,6 @@ function buildHomeSearch() {
   const FLAG_URL = cc => 'https://terril.duckdns.org/ASSETS/FLAGS/' + cc.toLowerCase() + '.svg';
   const infoKey = (g, m) => (g.replace(/\s+/g, '') + '_' + m).toLowerCase();
 
-  /* Log events (log.js). All carry the page automatically:
-     hs-focus                      first focus on this page load
-     hs-search/<q>/<dest>/<how>/<pos>/<n>   picked a result (how = enter|click), n = matches
-     hs-search-miss/<q>            query that found nothing (after typing pauses)
-     hs-clear/<q>                  Escape cleared a query
-     hs-abandon/<q>/<n>            left the box with a query and picked nothing
-     Clicks also send go/<dest>/home-search/<pos> via log.js. */
   const lg = (...a) => { if (window.Log) Log.send(Log.ui(...a)); };
   let focusedOnce = false, picked = false, missTimer = 0, lastMiss = '', lastAbandon = '';
   function logPick(r, how) {
@@ -1379,11 +1264,10 @@ function buildHomeSearch() {
       return {
         g, m, ko: mKo, gKo, full, flags, href: 'MEMBERS/' + encodeURIComponent(g + '_' + m) + '.html',
         gHay: fold(g + ' ' + (GROUP_LABEL[g] || '') + ' ' + jm(gKo)), gIni: cho(gKo),
-        // the full name is searchable too ("minatozaki", "정시영")
         mHay: fold(m + ' ' + jm(mKo) + ' ' + jm(full)), mIni: cho(mKo)
       };
     }).map(p => {
-      // loose-jamo copies for the English-keyboard Korean reading (see I18n.kbd)
+      // loose-jamo copies
       if (I && I.loose) { p.gL = I.loose(p.gHay); p.mL = I.loose(p.mHay); p.gIniL = I.loose(p.gIni); p.mIniL = I.loose(p.mIni); }
       return p;
     });
@@ -1411,8 +1295,7 @@ function buildHomeSearch() {
     fetch('member_counts_last.json', { cache: 'no-cache' }).then(r => r.json()).then(c => { counts = c || {}; render(); }).catch(() => {});
   }
 
-  // set when the last search only matched by reading the query as Korean typed on an English
-  // keyboard ("zkflsk" = 카리나): the loose-jamo form of each token, used by hl() to highlight
+  // loose-jamo form of the query when it only matched that way; used by hl() ("zkflsk" = 카리나)
   let kbQs = null;
 
   function search(raw) {
@@ -1425,12 +1308,11 @@ function buildHomeSearch() {
     people.forEach(p => {
       const all = p.gHay + ' ' + p.mHay, ini = p.gIni + ' ' + p.mIni;
       if (!tokens.every(t => hit(t, all, ini))) return;
-      // rank: member name starts with the query, then member name contains it, then group-only hits
       const q = jm(tokens[0]);
       const score = p.mHay.indexOf(q) === 0 ? 0 : p.mHay.indexOf(q) !== -1 ? 1 : 2;
       out.push({ p, score });
     });
-    // nothing matched: maybe it was Korean typed with the English layout on
+    // fallback: Korean typed on an English layout
     if (!out.length && I && I.kbd && tokens.every(t => I.kbd(t))) {
       const qs = tokens.map(t => I.kbd(t));
       const khit = (q, hay, ini) => hay.indexOf(q) !== -1 || (INITIALS.test(q) && ini.indexOf(q) !== -1);
@@ -1446,13 +1328,10 @@ function buildHomeSearch() {
     return out.map(x => x.p);
   }
 
-  // Wrap what the query matched in <mark>. Plain substring per token (case-insensitive); Hangul
-  // tokens match the Korean names directly, so "시" lights up in "시리".
   function hl(text, cls) {
     const span = el('span', cls);
     const toks = fold(input.value).split(/\s+/).filter(Boolean);
-    // match on the folded text, then light up the original characters it came from
-    // (so "pham" marks "Phạm" and "jiwon" marks all of "Ji‑won", hyphen included)
+    // foldMap maps folded characters back to positions in the original; "pham"  "Phạm"  "jiwon" "Ji‑won"
     const fm = (I && I.foldMap) ? I.foldMap(text) : { s: text.toLowerCase(), own: Array.from(text, (_, i) => i) };
     const low = fm.s, on = new Array(text.length).fill(false);
     toks.forEach(t => {
@@ -1462,7 +1341,6 @@ function buildHomeSearch() {
         i = low.indexOf(t, i + t.length);
       }
     });
-    // English-keyboard Korean: light up the Korean syllables the keystrokes cover
     if (kbQs && I && I.hanMatch) kbQs.forEach(q => I.hanMatch(text, q).forEach((v, i) => { if (v) on[i] = true; }));
     let i = 0;
     while (i < text.length) {
@@ -1500,14 +1378,11 @@ function buildHomeSearch() {
         a.href = p.href;
         a.id = 'hs-opt-' + k;
         a.setAttribute('role', 'option');
-        // Like the gallery page header: stage name + Korean name, full name under it;
-        // flag, group and image count on the right.
         const id = el('span', 'hs-id');
         const top = el('span', 'hs-top');
         top.appendChild(hl(p.m, 'hs-name'));
         if (p.ko && p.ko !== p.m) top.appendChild(hl(p.ko, 'hs-ko'));
         id.appendChild(top);
-        // second line: full name, then the flags (like the gallery header)
         const sub = el('span', 'hs-sub');
         if (p.full) sub.appendChild(hl(p.full, 'hs-full'));
         p.flags.forEach(cc => {
@@ -1519,7 +1394,6 @@ function buildHomeSearch() {
         if (sub.childNodes.length) id.appendChild(sub);
         [top, sub].forEach(x => x.setAttribute('data-i18n-skip', ''));
         const meta = el('span', 'hs-meta');
-        // group: English name with the Korean next to it, like the member name
         const gl = el('span', 'hs-gline');
         const gEn = GROUP_LABEL[p.g] || p.g;
         gl.appendChild(hl(gEn, 'hs-group'));
@@ -1591,52 +1465,38 @@ function buildHomeSearch() {
   return item;
 }
 
-/* ===== Console: movers ticker + typed commands =================================================
-   Top row: a ticker of members whose latest update was far above (or below) their usual.
-   Below: a prompt where Typer types a command; "Enter" prints its output on the line above.
-   Every output is built from real data at the moment it is typed, so nothing goes stale.
-   To add a command: push { cmd, out } in CN_COMMANDS below. `out` returns an array of parts
-   ([text, class]) or null to skip it this round. Classes: 'v' value, 'n' name, 'd' dim, 'up', 'dn'.
-   Plain-text parts go through i18n, so add new words to i18n.js DICT. */
 const CN_MOVERS = {
-  window: 10,          // "usual" = average of this many updates before the latest
-  minCount: 40,        // a riser needs at least this many images in the latest update
-  minRatio: 1.25,      // ...and at least this times their usual
-  up: 10,               // risers shown
-  downBase: 150,       // a faller must usually get at least this many
-  downRatio: 0.55,     // ...and this time got under this share of it
-  down: 5,             // fallers shown
-  spark: 12,           // updates drawn in each sparkline
-  swapMs: 5000,        // one slot swaps this often (the slots take turns, left to right)
-  showCount: false     // also show "+890" in each mover (wider, so fewer fit; it's in the tooltip either way)
+  window: 10,          // "usual" = avg of this many updates before the latest
+  minCount: 40,
+  minRatio: 1.25,
+  up: 10, // risers shown
+  downBase: 150,
+  downRatio: 0.55,
+  down: 5, // fallers shown
+  spark: 12,
+  swapMs: 5000,
+  showCount: false
 };
-/* Stat strip glitches (glitch-fx.js). Same effects as the member page header:
-   startup  = every character decodes in, the image count rolls in digit by digit
-   burst    = every so often a few characters flicker
-   digit    = every so often one digit of the image count rerolls
-   swap     = the movers line when it changes
-   Timings are [min, max] ms. Any option of GlitchFX.defaults can be overridden here. */
-const STRIP_CHART = false;   // the images-per-update chart at the end of the strip
+// glitch timings are [min, max] ms
+const STRIP_CHART = false;   // images-per-update chart
 const STRIP_FX = {
   startup: { lock: [250, 1200] },
   roll:    { first: 500, per: 90 },
   burst:   { first: [3000, 5000], every: [5000, 14000], count: [2, 6] },
   digit:   { first: [3000, 5000], every: [5000, 20000] },
-  // The movers line. Its looks are tinted with the mover's own colour (green up / red down) in
-  // index_style.css (.cn-bar .gfx-ch), and the lock-in glow uses the same colour.
   swap: {
-    lock: [350, 1300],          // each character locks somewhere in here (longer = longer transition)
-    step: [140, 260],           // ms each glyph stays before the next one (longer = slower flicker)
+    lock: [350, 1300],
+    step: [140, 260],
     flash: 450,
     glow: 'var(--cn-c)',
-    looks: {                    // weights; leave a look out to never use it
+    looks: {                    // weights; omit a look to never use it
       early: { off: 2, ghost: 3, outline: 3, dim: 3 },
       mid:   { ghost: 1, outline: 3, dim: 4, bright: 2 },
       late:  { dim: 2, bright: 4, block: 1 }
     }
   }
 };
-// What gets the character effects (text-only elements; the image count digits are separate).
+// what gets the character effects (text-only elements)
 const STRIP_FX_TARGETS = '.st-label, .st-when, .st-sub > span, .st-cadence, .st-readout span, .st-legend span, ' +
   '.cn-mv span, .cn-res > span';
 
@@ -1650,7 +1510,7 @@ function buildConsole(s, hist, cadence) {
   const lg = (...a) => { if (window.Log) Log.send(Log.ui(...a)); };
 
   const item = el('div', 'st-item st-console');
-  const bar = el('div', 'cn-bar');           // movers: one at a time
+  const bar = el('div', 'cn-bar');
   item.appendChild(bar);
 
   const box = el('div', 'cn-box');
@@ -1671,12 +1531,11 @@ function buildConsole(s, hist, cadence) {
   const hint = el('span', 'cn-hint', 'type a command');
   field.append(input, ghost, user, caret, hint);
   line.appendChild(field);
-  const sugg = el('div', 'cn-out cn-sugg');            // matching commands, in place of the history
+  const sugg = el('div', 'cn-out cn-sugg');
   sugg.hidden = true;
   box.append(out, sugg, line);
   item.appendChild(box);
 
-  /* ---- per-member series across every update ---- */
   const parseTs = t => {
     const m = /^(\d{2})(\d{2})(\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(String(t || ''));
     if (!m) return NaN;
@@ -1693,7 +1552,6 @@ function buildConsole(s, hist, cadence) {
   const nameOf = k => k.split('/')[1];
   const groupOf = k => { const g = k.split('/')[0]; return GROUP_LABEL[g] || g; };
 
-  /* ---- movers ---- */
   function movers() {
     const M = CN_MOVERS, rows = [];
     if (N < 3) return rows;
@@ -1731,8 +1589,6 @@ function buildConsole(s, hist, cadence) {
   }
   const mv = movers();
   if (mv.length) {
-    // As many movers as fit side by side. Every CN_MOVERS.swapMs one slot (left to right, in turn)
-    // swaps to the next mover not on screen; hovering holds them. If all fit, nothing swaps.
     const slotsEl = el('div', 'cn-slots');
     bar.appendChild(slotsEl);
     let k = 0, shown = [], waiting = [], turn = 0, held = false, slotW = 0;
@@ -1740,7 +1596,7 @@ function buildConsole(s, hist, cadence) {
       const probe = el('div', 'cn-probe');
       mv.forEach(r => probe.appendChild(moverEl(r)));
       bar.appendChild(probe);
-      // size slots for a typical mover (75th percentile); the odd long name gets an ellipsis
+      // 75th-percentile width; long names get an ellipsis
       const ws = Array.from(probe.children, c => c.getBoundingClientRect().width).sort((a, b) => a - b);
       slotW = ws[Math.min(ws.length - 1, Math.floor(ws.length * 0.75))];
       probe.remove();
@@ -1777,7 +1633,6 @@ function buildConsole(s, hist, cadence) {
     bar.hidden = true;
   }
 
-  /* ---- data the commands read ---- */
   const lateJSON = url => fetch(url, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const data = { uniq: null, unassigned: null, activity: null, bdays: null, counts: null };
   lateJSON('member_counts_last.json').then(d => { data.counts = d; });
@@ -1807,13 +1662,8 @@ function buildConsole(s, hist, cadence) {
     return { k: null, n: 0 };
   }
 
-  /* ---- commands ----
-     Each: { cmd, out, pick?, id? }
-       cmd   string, array of strings (one picked at random) or function (arg) -> either
-       pick  optional () -> arg (e.g. a random member), passed to cmd and out
-       out   (arg) -> array of parts, or an array of such arrays (one picked at random),
-             or null to skip this round. Parts: [text, class] - 'v' value, 'n' name, 'd' dim,
-             'up' green, 'dn' red; plain text goes through i18n, so add new words to i18n.js. */
+  // command: { cmd, out, pick?, id? }; out returns [[text, class], ...] (or several, one picked)
+  // or null to skip. classes: v/n/d/up/dn; plain text goes through i18n
   const latest = hist[N - 1] || {};
   const prev = hist[N - 2] || null;
   const any = a => a[Math.floor(Math.random() * a.length)];
@@ -1823,7 +1673,7 @@ function buildConsole(s, hist, cadence) {
   const SPARK = '▁▂▃▄▅▆▇█';
   const sparkText = v => { const m = Math.max(1, ...v); return v.map(x => SPARK[Math.min(7, Math.round(x / m * 7))]).join(''); };
   const isMember = k => k.indexOf('/') > 0;
-  const counts = () => {                     // member totals only (the file also has a few meta keys)
+  const counts = () => {                     // the file also has meta keys
     const out = {};
     Object.entries(data.counts || {}).forEach(([k, v]) => { if (isMember(k) && typeof v === 'number') out[k] = v; });
     return out;
@@ -2031,7 +1881,7 @@ function buildConsole(s, hist, cadence) {
     } }
   ];
 
-  // Queue: "since your last visit" goes first when there is something to say, then a shuffled round.
+  // since-visit goes first when there's something new
   let queue = [], pending = null;
   const sv = sinceVisit();
   function refill() {
@@ -2056,8 +1906,7 @@ function buildConsole(s, hist, cadence) {
     return null;
   }
 
-  // Like a real terminal: on Enter the command moves up into the history, its output prints
-  // under it at once, and the oldest lines scroll off the top. CN_HISTORY = lines kept on screen.
+  // terminal-style history, CN_HISTORY lines kept
   const CN_HISTORY = 2;
   function print(cmd, parts) {
     const echo = el('div', 'cn-res cn-echo');
@@ -2072,23 +1921,17 @@ function buildConsole(s, hist, cadence) {
     while (out.children.length > CN_HISTORY) out.firstElementChild.remove();
   }
 
-  // first lines straight away (status), so the box is never empty; then "since your last visit"
-  // is the first thing typed when there is something new for this visitor
+  // seed with status so the box isn't empty; since-visit first if there's news
   print('status', CN_COMMANDS[0].out()[0]);
   if (sv && sv.k) queue = [CN_COMMANDS.find(c => c.id === 'since-visit')];
 
-  /* ---- Live mode: click the panel (or tab to it) and type ----
-     The auto-typer pauses. While there is text, the two history lines show the matching commands
-     (up/down to pick, tab to complete, enter to run). Enter prints the result into the history like
-     the auto-typer does. Escape on an empty line, or a click anywhere outside the panel, hands it
-     back to the auto-typer. Every command above works, with any of its spellings; ones that take a
-     member or group ("count xili") complete the name too. Extra built-ins: help, clear, exit. */
+  // live mode: typing pauses the auto-typer; suggestions with tab-complete, enter to run
   const ARG = '\u0001';
   const BUILTINS = [
     { names: ['help'], run: () => [['tab', 'v'], ['complete'], ['·', 'd'], ['↑↓', 'v'], ['browse'], ['·', 'd'], ['esc', 'v'], ['exit']] },
     { names: ['clear'], run: () => { out.textContent = ''; return null; } },
     { names: ['exit'], run: () => { setTimeout(() => input.blur(), 0); return null; } },
-    // secret: never suggested or completed; opens the footer's egg (footer.html .egg-trigger)
+    // hidden: only runs when typed in full
     { names: ['egg'], hidden: true, run: () => {
       const t = document.querySelector('.egg-trigger');
       if (!t) return null;
@@ -2097,7 +1940,7 @@ function buildConsole(s, hist, cadence) {
     } }
   ];
   const groupKeys = () => Object.keys(groupTotals().t);
-  // every spelling of every command, with the argument (if any) as ARG
+  // every command spelling, ARG marking where the argument goes
   const templates = [];
   CN_COMMANDS.forEach(c => {
     let list;
@@ -2117,7 +1960,6 @@ function buildConsole(s, hist, cadence) {
     ? groupKeys().map(g => ({ key: g, name: g.toLowerCase().replace(/\s+/g, '_') }))
     : Object.keys(series).map(k => ({ key: k, name: lower(k) }));
 
-  // matches for what is typed: [{ text, from, run: { c|b, arg } }]
   function matches(raw) {
     const t = raw.replace(/^\s+/, '').toLowerCase();
     const res = [], seen = new Set();
@@ -2148,7 +1990,6 @@ function buildConsole(s, hist, cadence) {
     return res;
   }
 
-  // what an exact line means: a command (with its argument) or null
   function resolve(raw) {
     const t = raw.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!t) return null;
@@ -2169,7 +2010,7 @@ function buildConsole(s, hist, cadence) {
   function runLine(raw, viaSuggestion) {
     let r = resolve(raw);
     const text = raw.trim();
-    // a line that isn't a whole command (or names nobody) runs the highlighted suggestion instead
+    // not a whole command: run the highlighted suggestion instead
     const useSugg = !!viaSuggestion && (!r || r.key === undefined);
     if (useSugg) r = viaSuggestion.run;
     if (!r) {
@@ -2222,7 +2063,6 @@ function buildConsole(s, hist, cadence) {
       sugg.appendChild(el('div', 'cn-sg cn-sg-none', 'no matching commands'));
       return;
     }
-    // a two-line window that follows the selection
     const top = Math.min(Math.max(0, sel - 1), Math.max(0, found.length - 2));
     found.slice(top, top + 2).forEach((m, i) => {
       const row = el('div', 'cn-sg' + (top + i === sel ? ' is-sel' : ''));
@@ -2236,7 +2076,6 @@ function buildConsole(s, hist, cadence) {
   }
   function complete() {
     const m = found[sel]; if (!m) return;
-    // a placeholder completes up to it ("count "), anything else completes fully
     const ph = m.text.search(/<(member|group)>/);
     input.value = ph === -1 ? m.text : m.text.slice(0, ph);
     input.setSelectionRange(input.value.length, input.value.length);
@@ -2266,10 +2105,9 @@ function buildConsole(s, hist, cadence) {
     if (typer) typer.setEnabled(true);
   }
   input.addEventListener('focus', enter);
-  // a click anywhere outside the panel hands it back to the auto-typer
   document.addEventListener('pointerdown', e => { if (live && !item.contains(e.target)) { leave(); input.blur(); } });
   input.addEventListener('blur', () => setTimeout(() => {
-    // leave on a click or tab elsewhere; switching windows keeps the line as it is
+    // switching windows keeps the line
     if (document.activeElement !== input && document.hasFocus()) leave();
   }, 0));
   input.addEventListener('input', () => { enter(); sel = 0; mineAt = -1; refresh(); });
@@ -2289,7 +2127,7 @@ function buildConsole(s, hist, cadence) {
       e.preventDefault();
       const d = e.key === 'ArrowDown' ? 1 : -1;
       if (found.length && mineAt === -1) { sel = (sel + d + found.length) % found.length; paintSugg(); return; }
-      // empty line: up/down go through what this visitor already ran, like a shell
+      // empty line: up/down walk users own history
       if (!mine.length) return;
       mineAt = Math.max(-1, Math.min(mine.length - 1, mineAt - d));
       input.value = mineAt === -1 ? '' : mine[mineAt];
@@ -2300,7 +2138,6 @@ function buildConsole(s, hist, cadence) {
       if (input.value) { input.value = ''; sel = 0; refresh(); } else input.blur();
     }
   });
-  // a click anywhere in the panel (except a mover link) focuses the line
   item.addEventListener('pointerdown', e => {
     if (e.target.closest('a, .cn-sg')) return;
     e.preventDefault();
@@ -2322,7 +2159,7 @@ function buildConsole(s, hist, cadence) {
     }, CN_TYPER));
     if (live) typer.setEnabled(false);
   };
-  // give the late data a moment, so the first rounds can use it
+  // let the late data land first
   setTimeout(start, 1200);
 
   item.addEventListener('click', e => {
@@ -2334,13 +2171,12 @@ function buildConsole(s, hist, cadence) {
 
 function buildStatStrip() {
   const strip = document.getElementById('stat-strip');
-  const CADENCE_N = 30;                 // average gap between updates is taken over this many recent updates
+  const CADENCE_N = 30;                 // updates averaged for the cadence
   const getJSON = url => fetch(url, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
   const fmt = n => Number(n || 0).toLocaleString();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const ymd = s => { const m = /^(\d{2})(\d{2})(\d{2})/.exec(String(s || '')); return m ? Date.UTC(2000 + +m[1], +m[2] - 1, +m[3]) : NaN; };
 
-  // Big mono number with faint "8" ghosts behind each digit (same treatment as the member page count).
   function odometer(n, cls) {
     const box = el('div', 'st-count' + (cls ? ' ' + cls : ''));
     for (const ch of fmt(n)) box.appendChild(/\d/.test(ch) ? el('span', 'cd', ch) : el('span', 'cc', ch));
@@ -2348,7 +2184,7 @@ function buildStatStrip() {
   }
   const sep = () => el('div', 'st-sep');
 
-  Promise.all([
+  return Promise.all([
     getJSON('stats.json'),
     getJSON('stats_last.json').catch(() => null),
     (window.HIST_P || Promise.resolve([])).catch(() => [])
@@ -2367,7 +2203,6 @@ function buildStatStrip() {
 
     strip.textContent = '';
 
-    /* --- Images --- */
     const a = el('div', 'st-item st-images');
     a.appendChild(el('div', 'st-label', 'images'));
     a.appendChild(odometer(s.images));
@@ -2380,7 +2215,6 @@ function buildStatStrip() {
     a.appendChild(aSub);
     strip.appendChild(a);
 
-    /* --- Last updated --- */
     strip.appendChild(sep());
     const l = el('div', 'st-item st-stamp');
     l.appendChild(el('div', 'st-label', 'last updated'));
@@ -2394,8 +2228,7 @@ function buildStatStrip() {
       const avgDays = Math.round(avgExact);
       if (avgDays > 0) {
         l.appendChild(el('div', 'st-sub st-cadence', 'every ~' + avgDays + (avgDays === 1 ? ' day' : ' days')));
-        // Freshness: --success right after an update, fading to --gold at the usual gap, then to
-        // --error by 1.5x the usual gap. Built from the theme variables, so it follows light/dark.
+        // green just after an update, gold at the usual gap, red at 1.5x
         if (parsed) {
           const [, yy, mm, dd, hh, mi] = parsed;
           const since = (Date.now() - new Date(2000 + +yy, +mm - 1, +dd, +hh, +mi).getTime()) / 864e5;
@@ -2420,7 +2253,6 @@ function buildStatStrip() {
       }
     }, 220);
 
-    /* --- Members / groups: plain counts --- */
     const countItem = (label, n, key, cls) => {
       strip.appendChild(sep());
       const m = el('div', 'st-item ' + cls);
@@ -2432,14 +2264,11 @@ function buildStatStrip() {
       m.appendChild(sub);
       return m;
     };
-    /*strip.appendChild(countItem('members', s.members, 'members', 'st-members'));
-    strip.appendChild(countItem('groups', s.groups, 'groups', 'st-groups'));*/
     strip.appendChild(sep());
     strip.appendChild(buildHomeSearch());
     strip.appendChild(sep());
     strip.appendChild(buildConsole(s, hist, cadence));
 
-    /* --- Images per update: small area chart with a hover readout (off: STRIP_CHART) --- */
     if (STRIP_CHART && hist.length > 1) {
       strip.appendChild(sep());
       const c = el('div', 'st-item st-chart');
@@ -2490,7 +2319,6 @@ function buildStatStrip() {
       strip.appendChild(c);
     }
 
-    /* --- Glitches: decode in on start, then occasional flickers --- */
     if (window.GlitchFX) {
       const targets = () => strip.querySelectorAll(STRIP_FX_TARGETS);
       const digits = () => strip.querySelectorAll('.st-images .cd');
@@ -2517,26 +2345,16 @@ try {
     const isDark = document.documentElement.classList.toggle('dark');
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
     const mode = isDark ? "dark" : "light";
-    new Image().src = `https://terril.duckdns.org/event/darkmode-toggle/${mode}`;
   }
 } catch(e) {}
 </script>
 <script>
-  function shuffle(array) {
-  for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [array[i], array[j]] = [array[j], array[i]];
-  }
-  return array;
-}
-
 function toThumb(rel) {
   return rel.replace(/([^/]+)\/([^/]+)\//, '$1/$2/thumbs/').replace(/[.][^.]+$/, '') + '.webp';
 }
 
 
-// Hover shimmer jitter (ported from the gallery): every hover gets a slightly different
-// sweep angle / speed / start delay so the tiles don't all shimmer identically.
+// jitter per hover so tiles don't shimmer identically
 (function setupIndexShimmer() {
   const SEL = '.hero-cell, .recent-gallery-box a, .hd-uploads a, a.otd-tile, a.bday-row, a.bday-hero';
   const j = spread => (Math.random() * 2 - 1) * spread;
@@ -2551,8 +2369,7 @@ function toThumb(rel) {
   });
 })();
 
-/* Hero cells per strip width: [minimum strip width in px, cells]. The widest row that fits wins.
-   Cells past the count are built but hidden, and don't load or rotate photos until shown. */
+// [min strip width px, cell count]; extra cells are built but don't load until shown
 const HERO_COUNTS = [
   [0,    4],
   [560,  5],
@@ -2568,27 +2385,15 @@ function heroCountFor(w) {
   return n;
 }
 const HERO_OVERRIDE = []; // e.g. ['WONYOUNG', 'KARINA', 'MINA']
-const HERO_STEP_MS  = 1500; // one cell swaps per step, left to right, so each cell changes every COUNT × STEP
+const HERO_STEP_MS  = 1500; // ms per cell swap
 const BASE_URL      = 'https://terril.duckdns.org/';
 const HERO_BLEED    = 1;   // px each photo extends past every cell edge
 
-/* ===== Face framing ===========================================================================
-   Photos with face data (member_latest_faces.json, built by hero.py from FACES/) are framed on
-   the member's face instead of the default top-centre crop:
-     x       the face is centred horizontally, as far as the photo's width allows (like the
-             gallery grid). Opening a cell reveals more photo around it.
-     y       where the face centre should sit, as a share of the cell height from the top. Only
-             moves a photo that is taller than its cell; otherwise it stays top-aligned.
-     minFace a face smaller than this share of the cell height (group and full-body shots) gets a
-             zoom, up to maxZoom, so it reads at strip size. maxZoom 1 = never zoom.
-   Photos without face data keep the default framing. */
+// face framing (member_latest_faces.json): x centres the face, y places it as a share of the
+// cell height; minFace zooms small faces up to maxZoom so they read at strip size
 const HERO_FACE = { on: true, y: 0.4, minFace: 0.16, maxZoom: 1.4 };   // thumbs are ~400px wide, so past ~1.4 they start to soften
 
-/* ===== Hero swap style ========================================================================
-   HERO_FX_STYLE picks how a new photo comes in: 'wipe' (soft edge sweeping left to right) or
-   'settle' (fades in while easing down from a slight zoom - the calmer one).
-   ms = how long the outgoing photo stays underneath, i.e. the length of the incoming animation. */
-const HERO_FX_STYLE = 'wipe';
+const HERO_FX_STYLE = 'wipe'; // wipe or settle
 const HERO_FX = {
   wipe:   { label: 'Wipe',   ms: 1100 },
   settle: { label: 'Settle', ms: 1400 }
@@ -2630,12 +2435,7 @@ async function buildHero() {
       const sp = document.createElement('span'); sp.className = c; sp.textContent = t; meta.appendChild(sp);
     });
 
-    const [latestImages, latestFaces] = await Promise.all([
-      fetch('member_latest_images.json', { cache: "no-cache" }).then(r => r.json()),
-      HERO_FACE.on
-        ? fetch('member_latest_faces.json', { cache: "no-cache" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-        : Promise.resolve({})
-    ]);
+    const [latestImages, latestFaces] = await window.HERO_P;
     const swappers = [];
 
     top.forEach((member, rank) => {
@@ -2668,9 +2468,7 @@ async function buildHero() {
           return rel;
         }
 
-        // Two stacked layers, one photo each. The incoming layer always animates in on top of
-        // the outgoing one, which stays fully visible underneath until the new one has covered it
-        // (no dip through the dark background mid-swap).
+        // two stacked layers: the incoming one animates over the outgoing, no dark dip mid-swap
         const imgA = document.createElement('img');
         const imgB = document.createElement('img');
         imgA.className = 'hero-img visible';
@@ -2688,7 +2486,13 @@ async function buildHero() {
         cell.appendChild(layerB);
 
         const firstRel = nextRel();
-        cell._start = () => { if (!imgA.getAttribute('src')) { imgA._face = faceOf(firstRel); imgA.src = BASE_URL + toThumb(firstRel); } };
+        cell._start = () => { if (!imgA.getAttribute('src')) { imgA._face = faceOf(firstRel);
+          imgA.classList.add('is-loading');
+          const shown = () => imgA.classList.remove('is-loading');
+          imgA.addEventListener('load', shown, { once: true });
+          imgA.addEventListener('error', shown, { once: true });
+          imgA.fetchPriority = 'high';
+          imgA.src = BASE_URL + toThumb(firstRel); } };
         setCurrent(firstRel);
 
         let showingA = true, busy = false, outTimer = 0;
@@ -2705,7 +2509,7 @@ async function buildHero() {
             const [inL, outL] = showingA ? [layerB, layerA] : [layerA, layerB];
             show._face = faceOf(rel);
             show.src = src;
-            // size it from the decoded copy before it fades in, so it never jumps into place
+            // size from the decoded copy so it doesn't jump into place
             if (typeof sizeImg === 'function') sizeImg(show, cell, null, preload.naturalWidth, preload.naturalHeight);
             hide.classList.replace('visible', 'hidden');
             show.classList.replace('hidden', 'visible');
@@ -2732,14 +2536,10 @@ async function buildHero() {
       strip.appendChild(cell);
     });
 
-    // Hover intent: a cell opens only after the pointer rests on it briefly, and the strip
-    // closes a moment after the pointer leaves, so fast sweeps don't snap cells open and shut.
+    // open/close delays so fast sweeps don't snap cells
     const HOVER_OPEN_MS = 25, HOVER_CLOSE_MS = 60;
     let openTimer = 0, closeTimer = 0, openCell = null;
-    // No zoom on hover: each photo is drawn at the scale it has in the resting cell
-    // (height-fit, top-aligned, centred horizontally) and keeps that size. Opening a cell
-    // only reveals more of the photo to the sides, and the cell widens no further than the
-    // photo actually extends - a photo with no hidden width leaves its cell as it is.
+    // photos keep their resting scale; opening a cell only reveals more of the photo
     const REST_GROW = c => (c.classList.contains('is-lead') ? 2 : 1);
     const OPEN_GROW = c => (c.classList.contains('is-lead') ? 2.8 : 2.4);   // upper limit
     function geometry() {
@@ -2754,11 +2554,9 @@ async function buildHero() {
       if (!W || !H || !h) return;
       g = g || geometry();
       const w0 = g.avail * REST_GROW(cell) / g.sumRest;
-      // HERO_BLEED px past every edge: layout rounds cell widths to fractions of a pixel, and a
-      // photo sized exactly to the cell can come up a hair short and show the background.
+      // bleed past the edge: rounded cell widths can otherwise show the background
       let sc = Math.max((w0 + 2 * HERO_BLEED) / W, (h + 2 * HERO_BLEED) / H);
       const f = HERO_FACE.on ? img._face : null;
-      // small face: zoom in (capped) so it reads at strip size
       if (f && f[3] > 0 && HERO_FACE.maxZoom > 1) {
         const faceH = f[3] * H * sc;
         if (faceH < HERO_FACE.minFace * h) sc *= Math.min(HERO_FACE.maxZoom, HERO_FACE.minFace * h / faceH);
@@ -2766,36 +2564,30 @@ async function buildHero() {
       const iw = W * sc, ih = H * sc, hh = h + 2 * HERO_BLEED;
       img.style.width = iw.toFixed(2) + 'px';
       img.style.height = ih.toFixed(2) + 'px';
-      // vertical: put the face at HERO_FACE.y of the cell, within the photo's spare height
       const dy = f ? Math.min(0, Math.max(hh - ih, HERO_FACE.y * hh - f[1] * ih)) : 0;
       img.style.setProperty('--dy', dy.toFixed(2) + 'px');
       img.style.setProperty('--zy', (h / 2 + HERO_BLEED - dy).toFixed(2) + 'px');
       img.classList.add('is-fixed');
       zoomTo(cell);
     }
-    // While a cell is opening or closing, re-read its width each animation frame and set the
-    // zoom in that same frame (a ResizeObserver alone lands one frame late).
+    // per-frame zoom; a ResizeObserver alone lands a frame late
     function followZoom(cell, ms) {
       const until = performance.now() + ms;
       const step = now => { zoomTo(cell); if (now < until) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
-    // Zoom follows the cell's real width every frame (via ResizeObserver) instead of running
-    // its own transition, so the photo always fills the cell exactly while it widens or shrinks.
     function zoomTo(cell) {
       const w = cell.getBoundingClientRect().width + 2 * HERO_BLEED;   // exact, not rounded
       cell.querySelectorAll('.hero-img.is-fixed').forEach(im => {
         const wi = parseFloat(im.style.width);
         im.style.setProperty('--z', wi > 0 ? Math.max(1, w / wi).toFixed(4) : '1');
-        // horizontal face centring, re-clamped to the cell's current width every frame, so an
-        // opening cell slides from "face centred" to "whole photo" without the edges showing
+        // re-clamp face centring each frame so the edges don't show while opening
         const f = HERO_FACE.on ? im._face : null;
         const slack = Math.max(0, (wi - w) / 2);
         const dx = f && wi > 0 ? Math.max(-slack, Math.min(slack, (0.5 - f[0]) * wi)) : 0;
         im.style.setProperty('--dx', dx.toFixed(2) + 'px');
       });
     }
-    // Show as many cells as HERO_COUNTS allows for the strip's width.
     let shownCount = -1;
     function applyCount() {
       const n = heroCountFor(strip.clientWidth);
@@ -2814,12 +2606,7 @@ async function buildHero() {
       g.cells.forEach(c => c.querySelectorAll('.hero-img').forEach(img => sizeImg(img, c, g)));
       if (openCell) growFor(openCell, g);
     }
-    // Pick the flex-grow that makes the open cell exactly as wide as its visible photo
-    // (capped at OPEN_GROW). With the other cells at their resting grow summing to S,
-    // a cell with grow x gets width x / (x + S) * avail, so x = w * S / (avail - w).
-    // When the photo has less hidden width than that, the cell still opens to at least
-    // MIN_OPEN x its resting width, and the photo zooms just enough (never past ZOOM_MAX)
-    // to cover it - scaled around the middle of the part that was already showing.
+    // grow x -> width x/(x+S)*avail; open to the photo's width within MIN_OPEN/OPEN_GROW/ZOOM_MAX
     const MIN_OPEN = 1.5, ZOOM_MAX = 1.15;
     function growFor(c, g) {
       g = g || geometry();
@@ -2870,8 +2657,6 @@ async function buildHero() {
       });
     }
 
-    // One cell at a time, sweeping left to right; paused while the pointer is on the strip.
-    // (Deliberately not gated on prefers-reduced-motion: it is a slow crossfade, not movement.)
     if (swappers.length) {
       let k = 0, paused = false;
       strip.addEventListener('pointerenter', () => { paused = true; });
@@ -2890,6 +2675,9 @@ async function buildHero() {
     (panel || strip).style.display = 'none';
   }
 }
+
+// don't wait on the partials
+buildHero();
 </script>
 </body>
 </html>

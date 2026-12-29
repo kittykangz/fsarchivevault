@@ -1,30 +1,23 @@
-/*  glitch-fx.js — the archive's text glitch effects, shared.
-    ============================================================================================
-    Same look as the member page header: characters cycle through random glyphs in weighted
-    "looks" (off / ghost / dim / bright / outline / block) and lock in one by one with a short
-    gold flash. Uses the classes .gfx-ch and .gfx-ch.lk-<look> (style them per page).
+/* glitch-fx.js — shared text glitch effects.
+   Characters cycle through random glyphs in weighted "looks" (off/ghost/dim/bright/outline/block),
+   then lock in with a short gold flash. Styled per page via .gfx-ch / .gfx-ch.lk-<look>.
 
-    GlitchFX.decode(elements, opts)   startup: every live character scrambles, then locks.
-                                      Returns a Promise that resolves when all are back to normal.
-    GlitchFX.burst(elements, opts)    periodic: a few random characters flicker, then restore.
-    GlitchFX.roll(digits, opts)       odometer startup: digit spans roll and lock left to right.
-    GlitchFX.rollGlitch(digits, opts) odometer periodic: one or two digits reroll briefly.
-    GlitchFX.morph(el, text, opts)    swaps the element's text for `text`, character k of the old text becoming
-                                      character k of the new one (extras appear / scramble away at the end). Starts in the
-                                      exact old layout, ends in the new one, never reflows, and the box height follows
-                                      smoothly. opts.reverse sweeps last-to-first. Returns a Promise with .cancel() (snaps
-                                      to the new text). Element must be text-only and visible.
-    GlitchFX.hold(el, opts)           flickers a few characters while you wait; returns {stop(), active}. stop() restores
-                                      the text exactly; follow it with morph() in the same tick.
-    GlitchFX.every(fn, first, every)  calls fn after `first` ms, then every `every` ms ([min,max]),
-                                      skipping while the tab is hidden.
-    GlitchFX.defaults                 the default options of each effect (change them here).
+   decode(els, opts)         startup: every live char scrambles, then locks. Promise when done.
+   burst(els, opts)          periodic: a few random chars flicker, then restore.
+   roll(digits, opts)        odometer startup: digits roll + lock left to right.
+   rollGlitch(digits, opts)  odometer periodic: a digit or two reroll briefly.
+   morph(el, text, opts)     swap text in place, char-by-char (old char k -> new char k). Never
+                             reflows; box height follows smoothly. opts.reverse sweeps backwards.
+                             Returns a Promise with .cancel() (snaps to the new text).
+   hold(el, opts)            flicker a few chars while you wait -> {stop(), active}. stop()
+                             restores the text exactly; pair it with morph() in the same tick.
+   every(fn, first, every)   call fn after `first` ms, then every `every` ms ([min,max]); skips
+                             while the tab is hidden.
+   defaults                  the default options of each effect.
 
-    Elements must be text-only (no child elements) — except a single i18n.js Korean wrapper,
-    which is handled: the Korean text is animated and the English original is put back at the
-    end so i18n.js re-translates and re-wraps it. Anything else is skipped silently.
-    An element is never animated by two effects at once.
-    ============================================================================================ */
+   Elements must be text-only — except a single i18n.js Korean wrapper, which is handled: the Korean
+   animates and the English original goes back at the end so i18n.js re-translates/re-wraps it.
+   Anything else is skipped silently. An element is never animated by two effects at once. */
 (function () {
   'use strict';
   if (window.GlitchFX) return;
@@ -311,20 +304,15 @@
     }));
   }
 
-  /* ============================================================================================
-     morph / hold — swap one text for another, in place, character by character.
-     Character k of the old text becomes character k of the new text. Extra characters of a longer new
-     text appear at the end; extra characters of a longer old text scramble away at the end.
-     `reverse: true` runs the sweep from the last character back to the first.
+  /* morph / hold — swap one text for another in place, character by character: old char k becomes
+     new char k. Extra chars in a longer new text appear at the end; extra chars in a longer old text
+     scramble away. reverse:true sweeps last-to-first instead.
 
-     The element holds the NEW text as its real text from the first frame (made transparent) and what you
-     see are absolutely positioned characters laid over it, so nothing in the page ever reflows. Both
-     layouts are measured up front: every character starts exactly where it is in the OLD layout and, when
-     the sweep reaches it, scrambles at its place in the NEW layout and locks. The box follows the lowest
-     visible character (CSS transition), so it grows and shrinks smoothly and never clips anything shown.
-     Added later than the effects above; shares only their helpers (R, wpick, merge, scr, lockGlow)
-     and the `busy` guard. Nothing above was changed.
-     ============================================================================================ */
+     The element keeps the NEW text as its real text from frame one (transparent); what you see are
+     absolutely positioned chars laid over it, so nothing reflows. Both layouts are measured up front:
+     each char starts where it sits in the OLD layout, then when the sweep reaches it, scrambles at its
+     NEW-layout spot and locks. The box tracks the lowest visible char (CSS transition) so it grows and
+     shrinks smoothly without clipping. */
   DEFAULTS.morph = {
     reverse: false,             // true: start at the last character and sweep back to the first
     scramble: [220, 420],       // ms each changing character spends scrambling before it locks
@@ -408,7 +396,6 @@
     return !!(el && el.isConnected && !busy.has(el) && !el.children.length && el.getClientRects().length);
   }
 
-  /* GlitchFX.morph(el, newText, opts) -> Promise (resolves when done) with .cancel() that snaps to newText. */
   function morph(el, toText, opts) {
     var o = merge(DEFAULTS.morph, opts);
     toText = String(toText == null ? '' : toText);
@@ -429,6 +416,7 @@
     var h0 = parseFloat(cs.height);
     var boxOld = boxesOf(el, from, a), pbOld = el.scrollHeight;     // the old layout, as it is right now
     var boxNew = boxesOf(el, toText, b), pbNew = el.scrollHeight;   // the new one; its text stays in the element
+    var h1 = parseFloat(cs.height);                                 // exact final height (can be fractional, unlike scrollHeight)
     function lastY(bx) { var y = -1; bx.forEach(function (q) { if (q && q.y > y) y = q.y; }); return y; }
     var yo = lastY(boxOld), yn = lastY(boxNew);
     var DO = yo >= 0 ? pbOld - padB - yo : 0, DN = yn >= 0 ? pbNew - padB - yn : 0;   // line box bottom below a glyph box's top
@@ -449,11 +437,14 @@
     }
     var changing = slots.filter(function (s) { return !s.stay; });
     busy.add(el);
-    var heightOn = o.height > 0 && isFinite(h0), lastH = h0;
-    if (heightOn) {
-      el.style.height = h0 + 'px';                      // exactly the old height; follows the text from here on
-      void el.offsetHeight;
-      el.style.transition = 'height ' + o.height + 'ms ease';
+    var heightOn = o.height > 0 && isFinite(h0) && isFinite(h1), shown = h0;
+    var goal = h0, from0 = h0, since = 0, raf = 0, dpr = window.devicePixelRatio || 1;
+    if (heightOn) el.style.height = h0 + 'px';          // exactly the old height; follows the text from here on
+    function tween(now) {                               // whole device pixels only, so icons and borders below move together
+      var k = Math.min(1, Math.max(0, (now - since) / o.height));
+      shown = from0 + (goal - from0) * k * (2 - k);
+      el.style.height = (k === 1 && goal === h1 ? h1 : h0 + Math.round((shown - h0) * dpr) / dpr) + 'px';
+      raf = k < 1 ? requestAnimationFrame(tween) : 0;
     }
     el.scrollTop = st;
 
@@ -478,8 +469,12 @@
       var mb = 0;
       slots.forEach(function (s) { var q = bottomOf(s); if (q > mb) mb = q; });
       var P = Math.min(Math.max(mb + padB, padT + padB, Math.min(pbOld, pbNew)), Math.max(pbOld, pbNew));   // never below the smaller or above the larger of the two
-      var hh = P + off;
-      if (Math.abs(hh - lastH) >= 1) { el.style.height = hh + 'px'; lastH = hh; }
+      var settled = changing.every(function (s) { return s.state === 2; });
+      var hh = settled ? h1 : Math.min(Math.max(P + off, Math.min(h0, h1)), Math.max(h0, h1));
+      if (hh !== goal && (settled || Math.abs(hh - goal) >= 1)) {
+        goal = hh; from0 = shown; since = performance.now();
+        if (!raf) raf = requestAnimationFrame(tween);
+      }
     }
 
     var finished = false, resolveFn, iv = null, handle = { cancel: function () { finish(); } };
@@ -489,6 +484,7 @@
       if (finished) return;
       finished = true;
       clearInterval(iv);
+      cancelAnimationFrame(raf);
       if (layer.parentNode === el) {                    // someone else replaced the text meanwhile: leave it alone
         el.textContent = toText;
         if (prevStyle == null) el.removeAttribute('style'); else el.setAttribute('style', prevStyle);

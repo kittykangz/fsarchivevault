@@ -983,8 +983,7 @@ html.dark .sb-theme__sun {
     recent = [recentKey].concat(recent.filter(function (k) { return k !== recentKey; })).slice(0, MAX_STORED);
     write('sb-recent', JSON.stringify(recent));
   }
-  // When each member page was last opened (the home console uses it for "+N since your last visit").
-  // Written after the console has read it, since the console only runs on the home page.
+  // when this member page was last opened; the home console uses these for "+N since your last visit"
   if (currentKey) {
     var visits = {};
     try { visits = JSON.parse(read('sb-visit-t') || '{}') || {}; } catch (e) { visits = {}; }

@@ -1,4 +1,4 @@
-/* ---- shell (shared with volume_tree.css) ---- */
+/* shell: shared with volume_tree.css */
 
 :root {
   --gold:          #c9b97a;
@@ -93,8 +93,6 @@ html.loading, body.loading { overflow: hidden; }
   }
 }
 
-/* ---- lookup page ---- */
-
 .lk {
   display: grid;
   grid-template-columns: 290px minmax(0, 1fr);
@@ -107,7 +105,7 @@ html.loading, body.loading { overflow: hidden; }
 .lk [hidden] { display: none !important; }
 .lk ::selection { background: rgba(var(--gold-rgb), 0.28); }
 
-/* ---- left: query, stays put while results scroll ---- */
+/* left column: sticky while results scroll */
 
 .lk-side {
   position: sticky;
@@ -128,11 +126,15 @@ html.loading, body.loading { overflow: hidden; }
 
 .lk-head h1 {
   margin: 0 0 6px;
-  font-family: 'DM Mono', monospace;
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
   text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--gold);
 }
 
 .lk-head p {
@@ -142,7 +144,7 @@ html.loading, body.loading { overflow: hidden; }
   color: var(--text-secondary);
 }
 
-/* drop zone: a placeholder box when empty, a thin frame around the image once loaded */
+/* empty: placeholder box; .has-image: thin frame around the image */
 
 .lk-drop {
   position: relative;
@@ -213,7 +215,7 @@ html.loading, body.loading { overflow: hidden; }
 .lk-drop:hover > .lk-hint,
 .lk-drop:focus-visible > .lk-hint { opacity: 1; }
 
-/* ---- scan fx: glow band, image tint, lock-on reticle, detection canvas ---- */
+/* scan fx: glow band, tint, reticle, detection canvas */
 
 .lk-preview img { transition: filter 0.35s ease; }
 .lk-drop.scanning .lk-preview img { filter: brightness(0.7) saturate(0.55) contrast(1.08); }
@@ -272,7 +274,7 @@ html.loading, body.loading { overflow: hidden; }
   pointer-events: none;
 }
 
-/* reticle: corner brackets on the frame, drifting while scanning, snapping tight on lock */
+/* reticle: corner brackets, drift while scanning, snap on lock */
 .lk-ret {
   position: absolute;
   inset: 0;
@@ -335,38 +337,6 @@ html.loading, body.loading { overflow: hidden; }
   color: var(--text-secondary);
 }
 
-.lk-select { position: relative; }
-
-.lk-select select {
-  width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 8px 30px 8px 10px;
-  font-family: 'DM Mono', monospace;
-  font-size: 12px;
-  color: var(--text-primary);
-  background: var(--bg);
-  border: 0.5px solid var(--border-strong);
-  border-radius: 0;
-  cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.lk-select select option { background: var(--bg-surface); color: var(--text-primary); }
-.lk-select select:hover:not(:disabled) { border-color: var(--text-muted); }
-.lk-select select:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; border-color: var(--gold-border); }
-.lk-select select:disabled { opacity: 0.5; cursor: default; }
-
-.lk-select .ti {
-  position: absolute;
-  right: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
 .lk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 
 .lk-btn {
@@ -402,8 +372,6 @@ html.loading, body.loading { overflow: hidden; }
 .lk-btn.ghost:hover:not(:disabled) { background: none; color: var(--text-primary); border-color: var(--text-muted); }
 
 @keyframes lk-spin { to { transform: rotate(360deg); } }
-
-/* terminal log */
 
 .lk-log {
   min-height: 58px;
@@ -449,15 +417,14 @@ html.loading, body.loading { overflow: hidden; }
 
 @keyframes lk-caret { 50% { opacity: 0; } }
 
-/* ---- right: results ---- */
 
 .lk-main { min-width: 0; }
 
 .lk-best {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 32px;
+  align-items: end;
   margin-bottom: 14px;
   padding-bottom: 10px;
   border-bottom: 0.5px solid var(--border-strong);
@@ -466,28 +433,16 @@ html.loading, body.loading { overflow: hidden; }
   color: var(--text-secondary);
 }
 
-.lk-best-k { text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; }
-.lk-best-date { font-size: 20px; white-space: nowrap; color: var(--gold); }
+.lk-best-k { text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; margin-bottom: 4px; color: var(--gold); }
+.lk-best-date { display: flex; align-items: baseline; font-size: 46px; line-height: 1; letter-spacing: 0; white-space: nowrap; color: var(--gold); }
 .lk-best-date.none { font-size: 14px; color: var(--text-secondary); }
 .lk-best-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .lk-best-meta b { font-weight: 400; color: var(--text-primary); }
 .lk-sum { margin-left: auto; }
 
-/* shown until there are results */
-.lk-wait {
-  display: grid;
-  place-items: center;
-  min-height: 260px;
-  font-family: 'DM Mono', monospace;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-.lk-results:not([hidden]) + .lk-wait { display: none; }
-
 @media (max-width: 820px) {
   .lk { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .lk-side { position: static; max-height: none; overflow: visible; }
-  .lk-wait { display: none; }
 }
 
 .lk-grid { position: relative; }
@@ -544,7 +499,6 @@ html.loading, body.loading { overflow: hidden; }
   color: var(--text-secondary);
 }
 
-/* hover shimmer */
 .lk-card .thumb::before {
   content: "";
   position: absolute;
@@ -591,15 +545,6 @@ html.loading, body.loading { overflow: hidden; }
   color: var(--text-primary);
 }
 
-.item-setid {
-  flex-shrink: 0;
-  padding: 2px 6px;
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  color: var(--gold);
-  border: 0.5px solid var(--gold-border);
-}
-
 .item-row2 {
   padding: 0 10px 8px;
   display: flex;
@@ -628,9 +573,6 @@ html.loading, body.loading { overflow: hidden; }
 
 .lk-empty::before { content: "!"; color: var(--gold); }
 
-/* ---- v2: hero, picker, verdict, compare ---- */
-
-.lk-head h1 { display: flex; align-items: center; gap: 12px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0.18em; color: var(--gold); }
 .lk-head h1::after { content: ""; flex: 1; border-top: 0.5px solid var(--border-strong); }
 
 /* before a search: one centered column, no empty pane */
@@ -671,10 +613,6 @@ html.loading, body.loading { overflow: hidden; }
 
 .lk-pick input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 
-/* verdict */
-.lk-best { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 32px; align-items: end; }
-.lk-best-k { margin-bottom: 4px; color: var(--gold); }
-.lk-best-date { display: flex; align-items: baseline; font-size: 46px; line-height: 1; letter-spacing: 0; white-space: nowrap; }
 .lk-dg { position: relative; display: inline-block; width: 0.62em; text-align: center; font-variant-numeric: tabular-nums; }
 .lk-dg i { position: absolute; inset: 0; font-style: normal; color: var(--gold); opacity: 0.08; }
 .lk-dg b { position: relative; font-weight: 400; }
@@ -687,7 +625,6 @@ html.loading, body.loading { overflow: hidden; }
 .lk-conf { padding: 2px 6px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; border: 0.5px solid currentColor; }
 .lk-conf.strong { color: var(--success); }
 .lk-conf.weak { color: var(--error); }
-.lk-sum { margin-left: auto; }
 @media (max-width: 820px) { .lk-best { grid-template-columns: minmax(0, 1fr); } .lk-best-date { font-size: 38px; } }
 
 html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }

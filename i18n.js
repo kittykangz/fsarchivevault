@@ -1,19 +1,16 @@
-/* i18n.js - site-wide English <-> Korean toggle.
- *
- * Everything is hardcoded below (no network, no machine translation):
- *   DICT      exact UI strings (labels, buttons, tooltips, errors). Matching is on the WHOLE text node,
- *             case-insensitive, so prose ("This archive is a personal collection...") is never touched.
- *   PATTERNS  UI strings with numbers in them ("12 images", "3 days ago", ...).
- *   GROUPS / MEMBERS  Hangul names. Applied only to text that is all-caps (names, counts, separators),
- *             so a sentence that happens to mention TWICE stays as written.
+/* i18n.js — site-wide English <-> Korean toggle. Everything is hardcoded (no network, no machine translation):
+ *   DICT           exact UI strings, matched on the whole text node (case-insensitive) so prose is never touched.
+ *   PATTERNS       UI strings with numbers in them ("12 images", "3 days ago", ...).
+ *   GROUPS/MEMBERS Hangul names, applied only to all-caps text so a sentence mentioning TWICE stays as written.
  *
  * To add a string: put it in DICT (key = the English text exactly as it appears on screen).
- * To keep an element untouched: add data-i18n-skip to it (or add a selector to SKIP below).
+ * To keep an element untouched: add data-i18n-skip (or a selector to SKIP below).
  *
- * Translated text is wrapped in <span class="i18n-ko"> (that is what gets the Korean font and size, see
- * KO_SCALE / KO_FONT below), and its parent element gets a data-ko attribute. Both are removed in English mode.
+ * Translated text is wrapped in <span class="i18n-ko"> (that's what gets the Korean font/size, see KO_SCALE/KO_FONT);
+ * its parent gets a data-ko attribute. Both are removed in English mode.
  *
- * Public API: window.I18n = { lang, set(l), toggle(), ko(name), tr(str), original(el), jamo(s), choseong(s), loose(s), kbd(s), hanMatch(text, q), fold(s), foldMap(s), groups, members }
+ * window.I18n = { lang, set(l), toggle(), ko(name), tr(str), original(el), jamo(s), choseong(s), loose(s),
+ *                 kbd(s), hanMatch(text, q), fold(s), foldMap(s), groups, members }
  * Event: document 'lang-change' (detail: 'en' | 'ko').
  */
 (function () {
@@ -212,6 +209,21 @@
     'Free plan': '무료 플랜', 'Premium': '프리미엄', 'Logout': '로그아웃', 'Expired': '만료됨',
     'Loading…': '불러오는 중…', 'Loading progress…': '진행률 불러오는 중…', 'Not logged in': '로그인되지 않음',
     'Error loading progress': '진행률 불러오기 오류',
+    '30 days': '30일',
+    'lifetime': '평생',
+    'get 30 days': '30일 구매',
+    'get lifetime': '평생 구매',
+    'custom': '직접 입력',
+    'Custom amount': '금액 직접 입력',
+    'Choose an amount': '금액 선택',
+    'Choose a plan': '요금제 선택',
+    'Removes the full resolution image rate limit': '원본 해상도 이미지 요청 제한 해제',
+    'Download original files (HEIC) where available': '원본 파일(HEIC) 다운로드 (제공 시)',
+    'One time purchase, no subscription or automatic renewal': '1회 결제, 구독 및 자동 갱신 없음',
+    'All images remain free to view without Premium.': '프리미엄 없이도 모든 이미지를 무료로 볼 수 있습니다.',
+    'After 30 days, the standard rate limit applies again.': '30일 후에는 기본 요청 제한이 다시 적용됩니다.',
+    'Lifetime access never expires.': '평생 이용권은 만료되지 않습니다.',
+    'Questions or issues:': '문의 및 문제 신고:',
     'Premium Access': '프리미엄 이용권', 'Continue to purchase': '구매 진행', '90 days': '90일',
     'Open image': '이미지 열기', 'Go to member page': '멤버 페이지로 이동',
     'age →': '가입 경과 →',
@@ -571,12 +583,11 @@
     return out;
   }
 
-  /* Korean 2-set (dubeolsik) keyboard support. "zkflsk" is 카리나 typed on an English layout.
-     Nothing is converted to syllables: query and names are both reduced to a "loose" jamo string
-     and compared as plain substrings.
-       - compound vowels / final clusters are split into the keys that type them (ㅘ -> ㅗㅏ, ㄳ -> ㄱㅅ),
-         so it doesn't matter how the keystrokes would have grouped into syllables
-       - tense consonants are folded to plain ones (ㄲ -> ㄱ, ㅒ -> ㅐ), so shift / auto-capitalise is harmless */
+  /* Korean 2-set (dubeolsik): "zkflsk" -> 카리나 (English-layout keystrokes matched against Hangul names).
+     Query and name both reduce to a "loose" jamo string — no syllable conversion — and match as plain
+     substrings. Compound vowels / final clusters map to their typing keys (ㅘ -> ㅗㅏ, ㄳ -> ㄱㅅ), and
+     tense consonants map to plain ones (ㄲ -> ㄱ, ㅒ -> ㅐ), so keystroke grouping, shift and
+     auto-capitalise don't affect the match. */
   var KEYS = { q:'ㅂ', w:'ㅈ', e:'ㄷ', r:'ㄱ', t:'ㅅ', y:'ㅛ', u:'ㅕ', i:'ㅑ', o:'ㅐ', p:'ㅔ',
                a:'ㅁ', s:'ㄴ', d:'ㅇ', f:'ㄹ', g:'ㅎ', h:'ㅗ', j:'ㅓ', k:'ㅏ', l:'ㅣ',
                z:'ㅋ', x:'ㅌ', c:'ㅊ', v:'ㅍ', b:'ㅠ', n:'ㅜ', m:'ㅡ' };
@@ -599,8 +610,8 @@
     for (var i = 0; i < s.length; i++) out += KEYS[s.charAt(i)];
     return loose(out);
   }
-  /* which characters of `text` does the loose-jamo query q cover? (array of booleans, one per char).
-     A half-covered syllable counts, like an IME showing "칼" while 카리 is being typed. */
+  /* match mask for loose-jamo query q against `text`: boolean per character. A partially covered syllable
+     counts as covered (e.g. "칼" matches while 카리나 is still being typed). */
   function hanMatch(text, q) {
     text = String(text == null ? '' : text);
     var on = new Array(text.length).fill(false);
@@ -619,14 +630,13 @@
     return on;
   }
 
-  /* Search folding: lower-case, strip accents ("Phạm Ngọc Hân" -> "pham ngoc han"), and drop everything that
-     isn't a letter, digit or space (hyphens incl. the non-breaking U+2011 in the names, dots, parentheses).
-     Hangul, kana and kanji are letters, so they pass through unchanged. Apply it to both the query and the
-     searchable text and "ji-won", "jiwon" and "Park Ji‑won" all meet in the middle. */
+  /* Search folding: lower-case, strip accents ("Phạm Ngọc Hân" -> "pham ngoc han"), drop anything that isn't
+     a letter, digit or space (hyphens incl. non-breaking U+2011, dots, parentheses). Hangul, kana and kanji
+     are letters and pass through. Applied to both the query and the searchable text. */
   var MARKS = /[\u0300-\u036f]/g;
   var EXTRA = { 'đ': 'd', 'ł': 'l', 'ø': 'o', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe' };
-  /* same as fold(), but also returns, for every char of the folded string, the index of the char it came
-     from in the original text, so a match can be highlighted there: { s: folded, own: [origIndex...] } */
+  /* like fold(), but also maps each folded char back to its index in the original text (for highlighting a
+     match): { s: folded, own: [origIndex...] } */
   function foldMap(text) {
     text = String(text == null ? '' : text);
     var out = '', own = [];
@@ -662,10 +672,9 @@
   var lang = 'en';
   try { lang = localStorage.getItem(STORE_KEY) === 'ko' ? 'ko' : 'en'; } catch (e) {}
 
-  /* Styling for Korean mode. It only touches elements that were actually translated (they get a data-ko
-     attribute), so English text that is left alone looks exactly the same as in English mode.
-     Do NOT declare @font-face under the names "DM Sans" / "DM Mono" here: Chrome then picks that
-     Hangul-only face for every character and English text falls back to a different system font. */
+  /* Korean-mode styling. Only translated elements (data-ko) are affected, so untranslated English text is
+     unchanged. Do NOT declare @font-face as "DM Sans" / "DM Mono" here: Chrome would use that Hangul-only
+     face for every character and English would fall back to a different system font. */
   (function injectStyle() {
     var st = document.createElement('style');
     var spaced = ['.sb-label', '.hdr-label', '.fp-label', '.lb-panel-label', '.lb-row-label', '.tcw-title',
@@ -675,8 +684,8 @@
       '#changelog-wrapper h3', '.stat-panel h2', '.stat-panel h3', '.ft_index h3', '#svg-container h3'];
     st.textContent =
       '.i18n-ko{font-family:' + KO_FONT + ';font-size:' + KO_SCALE + 'em;line-height:1;word-break:keep-all}' +
-      /* header birthday: the intro / glitch effect draws it in the page font at the normal size, so the translated text
-         must inherit everything from its parent (no Korean font / KO_SCALE / line-height), or it swaps when the effect ends */
+      /* .hdr-id birthday: the intro/glitch effect draws it in the page font at normal size, so the translated
+         text must inherit from its parent (no Korean font / KO_SCALE / line-height) or it re-swaps on effect end */
       '.hdr-id .i18n-ko{font:inherit;word-break:inherit}' +
       spaced.map(function (s) { return 'html.lang-ko ' + s + '[data-ko]'; }).join(',') + '{letter-spacing:.04em}';
     (document.head || root).appendChild(st);

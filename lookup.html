@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=0.6, minimum-scale=0.4, user-scalable=yes, viewport-fit=cover">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <meta name="viewport" content="width=device-width, initial-scale=0.7, minimum-scale=0.4, user-scalable=yes, viewport-fit=cover">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,16 +16,17 @@
       document.documentElement.classList.toggle('dark', theme === 'dark');
     } catch (e) {}
   </script>
-  <script src="log.js?v=a78a3a6d3d"></script>
+  <script src="partials.js?v=a52a23544a"></script>
+  <script src="log.js?v=7078c81ef3"></script>
   <script>new Image().src = "https://terril.duckdns.org/event/lookup";</script>
-  <script src="i18n.js?v=7df2d03590"></script>
-  <script src="glitch-fx.js?v=1"></script>
+  <script src="i18n.js?v=a4bb88625c"></script>
+  <script src="glitch-fx.js?v=6429b72d7c"></script>
   <script src="sound-fx.js?v=a592b97ef0"></script>
   <script src="accent-theme.js?v=6de7bee351"></script>
-  <script src="typer.js?v=0c9f566b98"></script>
+  <script src="typer.js?v=3cc2af8317"></script>
 
   <title>Image Lookup</title>
-  <link rel="stylesheet" href="lookup.css?v=lk07">
+  <link rel="stylesheet" href="lookup.css?v=6398e31721">
 </head>
 <body>
 <div id="page-loader">
@@ -76,7 +77,6 @@
       <button type="button" class="lk-btn ghost lk-more" id="lk-more" hidden><i class="ti ti-chevron-down" aria-hidden="true"></i><span></span></button>
       <div class="lk-empty" id="lk-empty" hidden>No matches. It may not be in the archive, or it differs too much from anything stored.</div>
     </section>
-    <!-- <div class="lk-wait">results appear here</div> -->
   </main>
 </div>
 </div>
@@ -84,35 +84,6 @@
 
 <script>
 (function () {
-  // ---- partial loading (same pattern as volume_tree.js) ----
-  function executeScripts(container) {
-    container.querySelectorAll('script').forEach(function (oldScript) {
-      var s = document.createElement('script');
-      if (oldScript.src) s.src = oldScript.src; else s.textContent = oldScript.textContent;
-      document.body.appendChild(s);
-      oldScript.remove();
-    });
-  }
-
-  function loadPartial(id, url, after) {
-    return fetch(url, { cache: 'no-cache' }).then(function (res) {
-      return res.text().then(function (html) {
-        var c = document.getElementById(id);
-        c.innerHTML = html;
-        if (after) after(c, res.url);
-        executeScripts(c);
-      });
-    });
-  }
-
-  function rewriteSidebarLinks(container, sidebarUrl) {
-    var siteRoot = new URL('.', sidebarUrl);
-    container.querySelectorAll('a[href^="/"]').forEach(function (a) {
-      var path = a.getAttribute('href').slice(1);
-      a.setAttribute('href', new URL(path, siteRoot).pathname);
-    });
-  }
-
   try {
     var _theme = localStorage.getItem('theme');
     if (!_theme) { _theme = 'dark'; localStorage.setItem('theme', _theme); }
@@ -142,28 +113,13 @@
   document.body.classList.add('loading');
 
   window.addEventListener('DOMContentLoaded', async function () {
-    await loadPartial('topbar-container', 'topbar.html');
-    await loadPartial('sidebar-container', 'sidebar.html', rewriteSidebarLinks);
-    await loadPartial('auth-container', 'auth.html');
-    await loadPartial('footer-container', 'footer.html');
-    if (typeof checkLogin === 'function') checkLogin();
-    if (typeof loadFavorites === 'function') loadFavorites();
-
-    await Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 4000); })]);
-
-    setTimeout(function () {
-      var loader = document.getElementById('page-loader');
-      loader.classList.add('dismissing');
-      var cleanup = function () {
-        loader.remove();
-        setTimeout(function () {
-          document.body.classList.remove('loading');
-          document.documentElement.classList.remove('loading');
-        }, 100);
-      };
-      loader.addEventListener('transitionend', cleanup, { once: true });
-      setTimeout(cleanup, 5000);
-    }, 450);
+    // one failing step must not leave the page loader up
+    const run = step => { try { return step(); } catch (e) { console.error(e); } };
+    const assets = await SitePartials.load();
+    run(() => checkLogin());
+    run(() => loadFavorites());
+    await SitePartials.ready(assets);
+    SitePartials.dismissLoader();
   });
 })();
 </script>
@@ -173,10 +129,10 @@
   var API = 'https://terril.duckdns.org/api';
   var ROSTER_URL = 'roster.json';
   var MAX_EDGE = 768;                    // long edge of the image sent to the server
-  var MAX_BYTES = 20 * 1024 * 1024;      // limit for the original file
-  var LOG_LINES = 200;                         // history kept; CSS clips what does not fit
-  var CONF = { strong: 0.90, likely: 0.80 };   // cosine cutoffs for the confidence labels; tune these
-  var BATCH = 24;                              // matches revealed per 'load more'
+  var MAX_BYTES = 20 * 1024 * 1024;
+  var LOG_LINES = 200;                         // history kept
+  var CONF = { strong: 0.90, likely: 0.80 };   // cosine cutoffs for the confidence labels
+  var BATCH = 24;
   var sel = null;                              // chosen member: {g, m}
 
   var $ = function (id) { return document.getElementById(id); };
@@ -186,7 +142,7 @@
   var resultsEl = $('lk-results');
   var bestEl = $('lk-best'), grid = $('lk-grid'), emptyEl = $('lk-empty');
 
-  var emptyDrop = drop.innerHTML;        // markup for the empty drop zone
+  var emptyDrop = drop.innerHTML;
   var roster = null;
   var currentBlob = null;
   var currentPreview = null;
@@ -202,7 +158,6 @@
   function fmtNum(n) { return n == null ? '?' : Number(n).toLocaleString(); }
   function fmtKB(bytes) { return Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
 
-  // ---- terminal log ----
   function log(msg, kind, isPending) {
     var prev = logEl.querySelector('.pending');
     if (prev) prev.classList.remove('pending');
@@ -216,7 +171,6 @@
     log('awaiting image', '', true);
   }
 
-  // ---- state helpers ----
   function busyUi(on) {
     searchBtn.disabled = on || !currentBlob || !sel;
     searchBtn.querySelector('.ti').className = 'ti ' + (on ? 'ti-loader-2' : 'ti-search');
@@ -229,8 +183,7 @@
 
   function setBusy(on) { busyUi(on); scanVisuals(on); }
 
-  // ---- scan fx: detection markers on the preview canvas (cosmetic, old-terminal style) ----
-  // Markers never fade: they appear fully formed, hold, then blink off twice and disappear.
+  // markers never fade: they appear fully formed, hold, then blink off twice and disappear
   var FX_MODES = {
     scan: { cap: 3, gap: [520, 860] },
     rank: { cap: 4, gap: [340, 560] },
@@ -275,7 +228,7 @@
       life: 1500 + Math.random() * 1100,
       kind: Math.random() < 0.55 ? 0 : 1,               // 0 crosshair, 1 square
       size: 4 + Math.floor(Math.random() * 3),
-      link: prev && Math.random() < 0.5 ? prev : null   // dotted line back to the previous marker
+      link: prev && Math.random() < 0.5 ? prev : null
     });
   }
 
@@ -357,9 +310,7 @@
     fx.ctx = null; fx.marks = [];
   }
 
-  // Called when a response arrives. Nothing is cut off: the band completes its current sweep at the same speed
-  // (and leaves the image entirely), the reticle completes its drift, then the markers blink out together and
-  // cb runs to end the scan. Results are shown right away; this plays out beside them.
+  // let the running animations finish at their current speed, then blink out; results show right away beside it
   function settle(cb) {
     var id = ++settleId, done = false, runs = [];
     var finish = function () {
@@ -430,7 +381,6 @@
     Array.prototype.forEach.call(stepsEl.children, function (li, i) { li.classList.toggle('on', on[i]); });
   }
 
-  // ---- roster ----
   function fetchJSON(url) {
     return fetch(url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error(url + ' returned ' + r.status);
@@ -438,7 +388,7 @@
     });
   }
 
-  // ---- member picker (trimmed port of the home search; selects instead of navigating) ----
+  // member picker: trimmed port of the home search, selects instead of navigating
   var I = window.I18n, people = [], found = [], act = 0;
   var fold = function (x) { return I && I.fold ? I.fold(x) : String(x).toLowerCase(); };
   var jm = function (x) { return I ? I.jamo(x) : x; };
@@ -520,7 +470,6 @@
     if (w) pick(w);
   }).catch(function () { log('could not load the member roster', 'err'); });
 
-  // ---- upload ----
   function showPreview(url) {
     drop.classList.add('has-image');
     drop.innerHTML = '';
@@ -573,8 +522,7 @@
         log('loaded ' + file.name + ' · ' + img.naturalWidth + '×' + img.naturalHeight +
             ' → ' + w + '×' + h + ' · ' + fmtKB(blob.size));
       }, 'image/jpeg', 0.85);
-      // do not revoke `url` here: toBlob is async and the preview still needs it.
-      // It is revoked when replaced by the next file, or on Clear.
+      // don't revoke here: toBlob is async and the preview needs it; revoked on replace or Clear
     };
     img.onerror = function () {
       URL.revokeObjectURL(url);
@@ -604,7 +552,6 @@
     if (f) setFile(f);
   });
 
-  // paste an image from the clipboard
   document.addEventListener('paste', function (e) {
     if (!e.clipboardData) return;
     var items = e.clipboardData.items || [];
@@ -617,7 +564,6 @@
     }
   });
 
-  // ---- search ----
   function errorText(status, data) {
     var code = data && data.error;
     if (status === 429) return 'rate limited · wait a moment and retry';
@@ -703,7 +649,6 @@
     resultsEl.hidden = false;
     setHero(false);
 
-    // verdict: odometer date (ghost 8s behind each digit), a score gauge with the cutoffs ticked
     var top = list[0], c = conf(top.score), d = top.date ? shortDate(top.date) : null;
     bestEl.hidden = false;
     bestEl.innerHTML = '';
@@ -805,8 +750,7 @@
     return i;
   }
 
-  // ---- masonry (same column maths as the gallery) ----
-  // Each card goes into the shortest column, so rank still reads left to right.
+  // same column maths as the gallery; shortest column wins, so rank still reads left to right
   var layoutQueued = false;
 
   function layoutGrid() {

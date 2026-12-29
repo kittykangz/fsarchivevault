@@ -1,37 +1,7 @@
 <style>
-.auth-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2147483400;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition:
-    opacity 0.1s ease,
-    background 0.5s ease,
-    backdrop-filter 0.5s ease,
-    visibility 0s;
-}
-
-.auth-modal.hidden {
-  opacity: 0;
-  background: rgba(0, 0, 0, 0);
-  backdrop-filter: blur(0px);
-  pointer-events: none;
-  transition:
-    opacity 0.1s ease,
-    background 0.5s ease,
-    backdrop-filter 0.5s ease,
-    visibility 0s linear 0.5s;
-  visibility: hidden;
-}
-
+.auth-modal { position:fixed; inset:0; background:rgba(0,0,0,.55); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; z-index:2147483400; opacity:1; visibility:visible; pointer-events:auto; transition:opacity .15s ease, visibility 0s; }
+.auth-modal.hidden { opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s ease, visibility 0s linear .15s; }
+.auth-modal.swap { transition:none !important; }
 
 .auth-modal-content {
   background: var(--bg);
@@ -42,7 +12,6 @@
   flex-direction: column;
   gap: 10px;
   box-sizing: border-box;
-  /* transform: translateY(-10px); */
   transition: transform 0.3s ease;  
   border-radius: 3px;
 }
@@ -349,291 +318,71 @@ html.dark .auth-success {
   letter-spacing: 0;
 }
 
-.premium-info-price,
-.donate-hero {
-  box-sizing: border-box;
-  height: 96px;
-  margin: 0 0 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 0.5px solid var(--gold-border);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 3px rgba(var(--gold-rgb), 0.03);
-}
-
-/* tier picker: two plan cards. The shared hero frame is dropped for this one so the
-   cards don't sit box-in-box; the height still comes from the shared 96px rule so it
-   lines up with the donate panel beside it. */
-.premium-info-price {
-  flex-direction: row;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.premium-tier {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  height: 100%;
-  padding: 0 8px;
-  border: 0.5px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-family: 'DM Mono', monospace;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-
-/* plan name on top, price below */
-.premium-tier .premium-tier-label {
-  order: -1;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 9.5px;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  transition: color 0.15s;
-}
-
-.premium-tier .premium-tier-price {
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-
-/* corner ticks, same reticle motif as the modal frame; only shown when selected */
-.premium-tier::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  --tk: rgba(var(--gold-rgb), 0.75);
-  background-image:
-    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
-    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
-    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk)),
-    linear-gradient(var(--tk), var(--tk)), linear-gradient(var(--tk), var(--tk));
-  background-position:
-    0 0, 0 0,
-    100% 0, 100% 0,
-    0 100%, 0 100%,
-    100% 100%, 100% 100%;
-  background-size:
-    6px 1px, 1px 6px,
-    6px 1px, 1px 6px,
-    6px 1px, 1px 6px,
-    6px 1px, 1px 6px;
-  background-repeat: no-repeat;
-}
-
-@media (hover: hover) {
-  .premium-tier:not(.selected):hover {
-    border-color: var(--gold-border);
-    color: var(--text-primary);
-  }
-  .premium-tier:not(.selected):hover .premium-tier-label {
-    color: var(--text-primary);
-  }
-}
-
-.premium-tier.selected {
-  border-color: var(--gold);
-  color: var(--gold);
-  background: var(--bg-surface);
-  box-shadow:
-    inset 0 1px 0 rgba(var(--gold-rgb), 0.25),
-    0 0 16px rgba(var(--gold-rgb), 0.08);
-}
-
-.premium-tier.selected::before {
-  opacity: 1;
-}
-
-.premium-tier.selected .premium-tier-label {
-  color: var(--gold);
-  opacity: 0.85;
-}
-
-.premium-tier:focus-visible {
-  outline: 1px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.premium-info-body,
-.donate-body {
-  font-family: 'DM Sans', sans-serif;
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--text-secondary);
-}
-
-.premium-info-body p,
-.donate-body p {
-  margin: 0 0 12px 0;
-}
-
-.premium-info-body ul,
-.donate-body ul {
-  margin: 0 0 12px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.premium-info-body li,
-.donate-body li {
-  position: relative;
-  margin-bottom: 6px;
-  padding-left: 15px;
-}
-
-.premium-info-body li::before,
-.donate-body li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.72em;
-  width: 4px;
-  height: 4px;
-  background: var(--gold);
-  opacity: 0.7;
-}
-
-.premium-info-body .gold-text {
-  color: var(--gold);
-}
-
-.premium-info-body .premium-info-fine {
-  font-size: 10.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
-  margin-bottom: 0;
-}
-
-.premium-info-body a {
-  color: var(--gold);
-  text-decoration: none;
-}
-
-.premium-info-body a:hover {
-  text-decoration: underline;
-}
-
-.premium-info-layout .premium-foot {
-  margin-top: auto;
-  padding-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.premium-info-layout .premium-foot::before {
-  content: "";
-  height: 1px;
-  margin-bottom: 6px;
-  background: linear-gradient(90deg, var(--border-strong), transparent);
-}
-
-.premium-info-layout .auth-buttons {
-  margin-top: 0;
-}
-
-.premium-info-layout .auth-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-height: 38px;
-  padding: 0 10px;
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.premium-info-layout .auth-btn.secondary { flex: 0.7; }
-.premium-info-layout .auth-btn:not(.secondary) { flex: 1.3; }
-
-.premium-info-layout .auth-btn:not(.secondary):hover {
-  border-color: var(--gold);
-}
-
-.premium-info-layout .auth-btn:focus-visible,
-.donate-amt:focus-visible {
-  outline: 1px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.donate-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.donate-mark {
-  margin: auto;
-  font-size: 84px;
-  line-height: 1;
-  color: var(--gold);
-  opacity: 0.07;
-  pointer-events: none;
-  user-select: none;
-}
-
-.donate-amounts {
-  align-self: stretch;
-  margin: 0 14px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.donate-amt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 0;
-  font-family: 'DM Mono', monospace;
-  font-size: 14px;
-  color: var(--text-primary);
-  background: rgba(0, 0, 0, 0.12);
-  border: 0.5px solid var(--border-strong);
-  border-radius: 0;
-  text-decoration: none;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-
-.donate-amt:hover {
-  color: var(--gold);
-  border-color: var(--gold);
-  background: var(--gold-bg);
-}
-
-.donate-main .ti {
-  font-size: 13px;
-  line-height: 1;
-  margin-right: 7px;
-}
-
-.donate-fine {
-  margin: 0;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 10.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-
+#premium-info-modal { --love:#9a4a5f; --love-bg:rgba(154,74,95,.10); --love-border:rgba(154,74,95,.35); }
+html.dark #premium-info-modal { --love:#d08598; --love-bg:rgba(208,133,152,.10); --love-border:rgba(208,133,152,.30); }
+.premium-info-price,.donate-amounts { display:flex; flex-direction:column; gap:6px; margin:0 0 14px; }
+.premium-tier,.donate-amt { display:flex; align-items:center; justify-content:space-between; box-sizing:border-box; min-height:40px; padding:0 12px; border:0.5px solid var(--border-strong); border-radius:0; background:var(--bg-deep); color:var(--text-primary); font:12px 'DM Mono',monospace; text-decoration:none; cursor:pointer; transition:color .15s,border-color .15s,background .15s; }
+.premium-tier-label { display:flex; align-items:center; gap:10px; }
+.premium-tier-label::before { content:""; width:7px; height:7px; border:1px solid var(--text-muted); }
+.premium-tier.selected { border-color:var(--gold); background:var(--gold-bg); }
+.premium-tier.selected .premium-tier-label::before { border-color:var(--gold); background:var(--gold); box-shadow:0 0 6px var(--gold); }
+.premium-tier-price { font-size:16px; color:var(--gold); }
+.premium-tier:not(.selected):hover { border-color:var(--gold-border); }
+.premium-info-body,.donate-body { font:12px/1.65 'DM Sans',sans-serif; color:var(--text-secondary); }
+.premium-info-body p,.donate-body p { margin:0 0 10px; }
+.premium-info-body ul { list-style:none; margin:0 0 12px; padding:0; }
+.premium-info-body li { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:0.5px solid var(--border); color:var(--text-primary); }
+.premium-info-body li .ti { font-size:15px; color:var(--success,#5a9e6a); }
+.premium-info-body .premium-info-fine { margin:0; font-size:10.5px; color:var(--text-muted); }
+.premium-info-body a { color:var(--gold); text-decoration:none; }
+.donate-hero { display:flex; align-items:center; gap:16px; margin:0 0 14px; font:12px/1.6 'DM Mono',monospace; color:var(--love); }
+.donate-heart { display:grid; grid-template-columns:repeat(7,7px); grid-auto-rows:7px; gap:2px; }
+.donate-heart i.on { background:var(--love); box-shadow:0 0 5px var(--love-border); }
+.donate-body { padding:14px; margin:0 0 14px; background:var(--bg-deep); border:0.5px solid var(--border); color:var(--text-primary); }
+.donate-thanks { font:12px 'DM Mono',monospace; color:var(--love); }
+.donate-thanks::after { content:""; display:inline-block; width:5px; height:10px; margin-left:3px; vertical-align:-2px; background:var(--love); opacity:.8; animation:donate-cursor 2.2s steps(1) infinite; }
+.donate-amt:hover { color:var(--love); border-color:var(--love-border); background:var(--love-bg); }
+.premium-info-layout .premium-foot { margin-top:auto; padding-top:14px; }
+.premium-info-layout .auth-buttons { margin-top:0; }
+.premium-info-layout .auth-btn { display:flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:42px; padding:0 12px; font:13px 'DM Mono',monospace; letter-spacing:0; text-transform:none; text-decoration:none; white-space:nowrap; }
+.premium-info-layout #premium-info-continue { flex:1; justify-content:space-between; }
+.premium-info-layout .donate-main { justify-content:space-between; color:var(--love); background:var(--love-bg); border-color:var(--love-border); }
+.premium-info-layout .donate-main:hover { background:var(--love-bg); border-color:var(--love); }
+.premium-tier:focus-visible,.premium-info-layout .auth-btn:focus-visible { outline:1px solid var(--gold); outline-offset:2px; }
+.donate-amt:focus-visible { outline:1px solid var(--love); outline-offset:2px; }
+@keyframes donate-cursor { 50% { opacity:0; } }
+.donate-heart i.hc-off { opacity:0; }
+.donate-heart i.hc-ghost { opacity:.2; }
+.donate-heart i.hc-dim { opacity:.55; }
+.donate-heart i.hc-bright { box-shadow:0 0 9px var(--love); }
+.donate-heart i.hc-outline { background:transparent; box-shadow:inset 0 0 0 1px var(--love); }
+.donate-heart i.hc-block { filter:brightness(1.35); }
+.premium-info-layout .donate-panel .auth-title { color:var(--love); }
+.premium-info-layout .donate-panel .auth-title::after { background:var(--love-border); }
+.premium-info-layout > .donate-panel.auth-modal-content::before { --pm-b:var(--love); opacity:.6; }
+.premium-info-layout > .donate-panel.auth-modal-content::after { background-image:linear-gradient(100deg,transparent 30%,var(--love-border) 50%,transparent 70%); }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch { display:inline-block; white-space:pre; text-align:center; }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-off { opacity:0; }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-ghost { color:var(--fx,var(--gold)); opacity:.2; }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-dim { color:var(--fx,var(--gold)); opacity:.55; }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-bright { color:var(--fx,var(--gold)); text-shadow:0 0 6px color-mix(in srgb,var(--fx,var(--gold)) 55%,transparent); }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-outline { color:transparent; opacity:.9; -webkit-text-stroke:.6px var(--fx,var(--gold)); }
+:is(#premium-info-modal,#profile-modal,#auth-modal) .gfx-ch.lk-block { background:var(--fx,var(--gold)); color:var(--bg); opacity:.9; }
+#premium-info-modal .donate-panel { --fx:var(--love); }
+.donate-amounts { display:grid; grid-template-columns:1fr 1fr; }
+.donate-amt { justify-content:flex-start; gap:10px; }
+.donate-amt::before { content:""; flex:none; width:7px; height:7px; border:1px solid var(--text-muted); }
+.donate-amt.selected { border-color:var(--love); background:var(--love-bg); }
+.donate-amt.selected::before { border-color:var(--love); background:var(--love); box-shadow:0 0 6px var(--love); }
+.donate-amt:hover { color:var(--text-primary); background:var(--bg-deep); border-color:var(--love-border); }
+.donate-amt.selected:hover { background:var(--love-bg); border-color:var(--love); }
+.donate-amt input { width:100%; min-width:0; padding:0; border:0; outline:0; background:none; color:inherit; font:inherit; }
+.donate-amt:focus-within { border-color:var(--love); }
+.premium-info-layout .donate-main:hover { background:color-mix(in srgb,var(--love) 18%,transparent); border-color:var(--love); }
+.premium-info-layout .auth-btn .ti { font-size:20px; line-height:1; margin:0; }
+#premium-cta-price { font-size:15px; }
+.btn-end { display:flex; align-items:center; gap:8px; }
+.btn-caret { display:inline-block; width:5px; height:5px; margin:0 10px 0 1px; border-top:1.5px solid; border-right:1.5px solid; transform:rotate(45deg); vertical-align:middle; }
 @keyframes pm-sweep {
   from { background-position: 120% 0; }
   to   { background-position: -20% 0; }
@@ -650,31 +399,15 @@ html.dark .auth-success {
 #premium-info-modal:not(.hidden) .premium-info-layout > .auth-modal-content::after {
   animation: pm-sweep 1s ease-out 0.12s 1 both;
 }
-#premium-info-modal:not(.hidden) .premium-info-layout > .auth-modal-content::before {
-  animation: pm-flicker 0.4s linear 0.1s 1 both;
-}
-#premium-info-modal:not(.hidden) .premium-info-price,
-#premium-info-modal:not(.hidden) .donate-amounts {
-  animation: pm-flicker 0.4s linear 0.25s 1 both;
-}
 #premium-info-modal:not(.hidden) .donate-panel::after  { animation-delay: 0.24s; }
 #premium-info-modal:not(.hidden) .donate-panel::before { animation-delay: 0.2s; }
 
 #profile-modal:not(.hidden) .auth-modal-content::after {
   animation: pm-sweep 1s ease-out 0.12s 1 both;
 }
-#profile-modal:not(.hidden) .auth-modal-content::before {
-  animation: pm-flicker 0.4s linear 0.1s 1 both;
-}
-#profile-modal:not(.hidden) .profile-rank-chip {
-  animation: pm-flicker 0.4s linear 0.25s 1 both;
-}
 
 #auth-modal:not(.hidden) .auth-modal-content::after {
   animation: pm-sweep 1s ease-out 0.12s 1 both;
-}
-#auth-modal:not(.hidden) .auth-modal-content::before {
-  animation: pm-flicker 0.4s linear 0.1s 1 both;
 }
 
 #fav-modal:not(.hidden) .fav-modal-content::after {
@@ -1060,8 +793,6 @@ html.dark .auth-success {
 .progress-track,
 .mv-row-track {
   background: var(--border-strong);
-  /* -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px);
-  mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); */
 }
 
 .progress-track {
@@ -1362,9 +1093,6 @@ html.dark .auth-success {
   }
 }
 
-.auth-modal.no-transition {
-  transition: none !important;
-}
 .fav-section {
   display: flex;
   flex-direction: column;
@@ -1391,13 +1119,6 @@ html.dark .auth-success {
   user-select: none;
 }
 
-
-.fav-count {
-  font-family: 'DM Mono', monospace;
-  font-size: 9px;
-  color: var(--text-secondary);
-  letter-spacing: 0.04em;
-}
 
 .fav-strip-wrap {
   position: relative;
@@ -1432,31 +1153,6 @@ html.dark .auth-success {
 .fav-thumb:hover {
   border-color: var(--gold);
 }
-
-.fav-view-btn {
-  flex-shrink: 0;
-  width: 72px;
-  height: 92px;
-  background: transparent;
-  border: 0.5px dashed #3a3a36;
-  border-radius: 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-.fav-view-btn:hover { border-color: rgba(var(--gold-rgb), 0.4); }
-.fav-view-btn span {
-  font-family: 'DM Sans', sans-serif;
-  font-size: 8px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #666;
-}
-.fav-view-btn svg { width: 12px; height: 12px; }
 
 .fav-edge {
   position: absolute;
@@ -1611,11 +1307,6 @@ html.dark .auth-success {
   color: var(--text-secondary);
   letter-spacing: 0.04em;
   user-select: none;
-}
-
-html.scroll-lock,
-body.scroll-lock {
-  overflow: clip !important;
 }
 
 #fav-context-menu {
@@ -1840,7 +1531,7 @@ body.scroll-lock {
 
 <div id="profile-modal" class="auth-modal hidden">
   <div class="auth-modal-content">
-    <div class="auth-title">Profile</div>
+    <div class="auth-title"><span class="fx-in">Profile</span></div>
 
     <div class="profile-layout">
 
@@ -1950,51 +1641,51 @@ body.scroll-lock {
 <div id="premium-info-modal" class="auth-modal hidden">
   <div class="premium-info-layout">
   <div class="auth-modal-content premium-info-content">
-    <div class="auth-title"><i class="ti ti-crown" aria-hidden="true"></i>Premium Access</div>
+    <div class="auth-title"><i class="ti ti-crown" aria-hidden="true"></i><span class="fx-in">Premium Access</span></div>
     <div class="premium-info-price" id="premium-tier-options" role="group" aria-label="Choose a plan">
       <button type="button" class="premium-tier selected" data-tier="pass" aria-pressed="true">
+        <span class="premium-tier-label">30 days</span>
         <span class="premium-tier-price">$5</span>
-        <span class="premium-tier-label">90 days</span>
       </button>
       <button type="button" class="premium-tier" data-tier="lifetime" aria-pressed="false">
+        <span class="premium-tier-label">lifetime</span>
         <span class="premium-tier-price">$20</span>
-        <span class="premium-tier-label">Lifetime</span>
       </button>
     </div>
     <div class="premium-info-body">
-      <p>Premium Access is an optional upgrade that removes the standard rate limit when viewing full-resolution images on fsarchivevault.</p>
       <ul>
-        <li>Removes the full resolution image rate limit</li>
-        <li>Download original files (HEIC) where available</li>
-        <li>One time purchase, no subscription or automatic renewal</li>
+        <li><i class="ti ti-bolt" aria-hidden="true"></i>Removes the full resolution image rate limit</li>
+        <li><i class="ti ti-download" aria-hidden="true"></i>Download original files (HEIC) where available</li>
+        <li><i class="ti ti-repeat-off" aria-hidden="true"></i>One time purchase, no subscription or automatic renewal</li>
       </ul>
-      <p>All images remain free to view without Premium. After 90 days, the standard rate limit applies again.</p>
+      <p>All images remain free to view without Premium. <span id="premium-tier-note">After 30 days, the standard rate limit applies again.</span></p>
       <p class="premium-info-fine">Questions or issues: <a href="mailto:fsarchivevault@gmail.com">fsarchivevault@gmail.com</a></p>
     </div>
     <div class="premium-foot">
       <div class="auth-buttons">
-        <button id="premium-info-cancel" class="auth-btn secondary">Cancel</button>
-        <button id="premium-info-continue" class="auth-btn">Continue to purchase</button>
+        <button id="premium-info-continue" class="auth-btn"><span><span class="btn-caret" aria-hidden="true"></span><span id="premium-cta-label">get 30 days</span></span><span class="btn-end"><span id="premium-cta-price">$5</span><i class="ti ti-brand-stripe" role="img" aria-label="Stripe"></i></span></button>
       </div>
     </div>
   </div>
   <div class="auth-modal-content donate-panel">
-    <div class="auth-title"><i class="ti ti-brand-paypal" aria-hidden="true"></i>PayPal donation</div>
+    <div class="auth-title"><i class="ti ti-heart" aria-hidden="true"></i><span class="fx-in fx-love">Donate</span></div>
     <div class="donate-hero">
-      <div class="donate-amounts">
-        <a class="donate-amt" data-donate="3" href="https://www.paypal.com/donate/?business=NZYY9RMN3P58C&no_recurring=0&currency_code=USD&amount=3" target="_blank" rel="noopener">$3</a>
-        <a class="donate-amt" data-donate="5" href="https://www.paypal.com/donate/?business=NZYY9RMN3P58C&no_recurring=0&currency_code=USD&amount=5" target="_blank" rel="noopener">$5</a>
-        <a class="donate-amt" data-donate="10" href="https://www.paypal.com/donate/?business=NZYY9RMN3P58C&no_recurring=0&currency_code=USD&amount=10" target="_blank" rel="noopener">$10</a>
-      </div>
+      <div class="donate-heart" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div><span class="fx-in fx-love">support the archive</span> <i class="ti ti-heart" aria-hidden="true"></i></div>
     </div>
-<div class="donate-body">
-  <p>I do this all by myself! from collecting and organizing the archive to building, maintaining, and hosting the site.</p>
-<p>If you've found the archive useful or appreciate the work that goes into it, donations are always greatly appreciated!</p>
-
-  <i class="ti ti-heart donate-mark" aria-hidden="true"></i>
-</div>
+    <div class="donate-body" data-i18n-skip>
+      <p>I do this all by myself! From collecting and organizing the archive to building, maintaining, and hosting the site.</p>
+      <p>If you've found the archive useful or appreciate the work that goes into it, donations are always greatly appreciated!</p>
+      <div class="donate-thanks">thank you for being here &lt;3</div>
+    </div>
+    <div class="donate-amounts" role="group" aria-label="Choose an amount">
+      <button type="button" class="donate-amt" data-amt="3" aria-pressed="false">$3</button>
+      <button type="button" class="donate-amt selected" data-amt="5" aria-pressed="true">$5</button>
+      <button type="button" class="donate-amt" data-amt="10" aria-pressed="false">$10</button>
+      <label class="donate-amt" data-amt="custom"><input id="donate-custom" inputmode="decimal" maxlength="7" autocomplete="off" placeholder="custom" aria-label="Custom amount"></label>
+    </div>
     <div class="premium-foot">
-      <a class="auth-btn donate-main" data-donate="other" href="https://www.paypal.com/donate/?business=NZYY9RMN3P58C&no_recurring=0&currency_code=USD" target="_blank" rel="noopener"><i class="ti ti-heart" aria-hidden="true"></i>Donate with PayPal</a>
+      <a id="donate-cta" class="auth-btn donate-main" data-donate="5" href="https://www.paypal.com/donate/?business=NZYY9RMN3P58C&no_recurring=0&currency_code=USD&amount=5" target="_blank" rel="noopener"><span><span class="btn-caret" aria-hidden="true"></span><span>donate</span> <span id="donate-cta-amt">$5</span></span><i class="ti ti-brand-paypal" role="img" aria-label="PayPal"></i></a>
     </div>
   </div>
   </div>
@@ -2512,7 +2203,7 @@ function getOriginalWidth() {
 	return width;
 }
 const loginHTML = `
-  <div class="auth-title">Login</div>
+  <div class="auth-title"><span class="fx-in">Login</span></div>
 
   <input id="login-username" class="auth-input" placeholder="Username">
   <input id="login-password" class="auth-input" type="password" placeholder="Password">
@@ -2533,7 +2224,7 @@ const loginHTML = `
   </div>
 `;
 const registerHTML = `
-  <div class="auth-title">Register</div>
+  <div class="auth-title"><span class="fx-in">Register</span></div>
 
   <input id="reg-username" class="auth-input" placeholder="Username">
   <input id="reg-password" class="auth-input" type="password" placeholder="Password">
@@ -2551,7 +2242,7 @@ const registerHTML = `
   </div>
 `;
 const recoverHTML = `
-  <div class="auth-title">Recover Account</div>
+  <div class="auth-title"><span class="fx-in">Recover Account</span></div>
 
   <input id="recover-username" class="auth-input" placeholder="Username">
   <input id="recover-code" class="auth-input" placeholder="Recovery code (XXXX-XXXX-XXXX)">
@@ -2589,7 +2280,7 @@ function recoveryCodeRevealHTML(code, context) {
 	};
 
 	return `
-  <div class="auth-title">${copy.title}</div>
+  <div class="auth-title"><span class="fx-in">${copy.title}</span></div>
 
   <div class="auth-recovery-warning">
     ${copy.warning}
@@ -2732,6 +2423,10 @@ let selectedPremiumTier = "pass";
 
 function setPremiumTier(tier) {
 	selectedPremiumTier = (tier === "lifetime") ? "lifetime" : "pass";
+	const life = selectedPremiumTier === "lifetime";
+	document.getElementById("premium-tier-note").textContent = life ? "Lifetime access never expires." : "After 30 days, the standard rate limit applies again.";
+	document.getElementById("premium-cta-label").textContent = life ? "get lifetime" : "get 30 days";
+	document.getElementById("premium-cta-price").textContent = life ? "$20" : "$5";
 	document.querySelectorAll("#premium-tier-options .premium-tier").forEach(el => {
 		const on = el.dataset.tier === selectedPremiumTier;
 		el.classList.toggle("selected", on);
@@ -2767,7 +2462,100 @@ document.querySelectorAll("#premium-info-modal [data-donate]").forEach(el => {
 	});
 });
 
-document.getElementById("premium-info-cancel").onclick = () => closePremiumInfoModal(premiumInfoReturnToProfile);
+document.getElementById("premium-info-modal").addEventListener("click", function (e) {
+	if (e.target === this) closePremiumInfoModal(premiumInfoReturnToProfile);
+});
+document.addEventListener("keydown", e => {
+	if (e.key === "Escape" && !document.getElementById("premium-info-modal").classList.contains("hidden")) closePremiumInfoModal(premiumInfoReturnToProfile);
+});
+
+/* donation amount picker */
+(function () {
+	const cta = document.getElementById("donate-cta");
+	const input = document.getElementById("donate-custom");
+	const opts = [...document.querySelectorAll("#premium-info-modal .donate-amt")];
+	const base = cta.href.replace(/&amount=.*$/, "");
+	function pickAmt(el) {
+		opts.forEach(o => {
+			o.classList.toggle("selected", o === el);
+			if (o.tagName === "BUTTON") o.setAttribute("aria-pressed", o === el);
+		});
+		const custom = el.dataset.amt === "custom";
+		const n = custom ? Math.round(parseFloat(input.value) * 100) / 100 : Number(el.dataset.amt);
+		const ok = n > 0;
+		cta.href = ok ? base + "&amount=" + n : base;
+		cta.dataset.donate = !custom ? el.dataset.amt : "other";
+		document.getElementById("donate-cta-amt").textContent = ok ? "$" + n : "";
+	}
+	opts.forEach(o => o.addEventListener("click", () => pickAmt(o)));
+	input.addEventListener("focus", () => pickAmt(input.parentElement));
+	input.addEventListener("input", () => {
+		input.value = input.value.replace(/[^\d.]/g, "");
+		pickAmt(input.parentElement);
+	});
+	input.addEventListener("keydown", e => { if (e.key === "Enter") cta.click(); });
+})();
+
+/* switching straight from one modal to another: no fade, so the dim never dips */
+(function () {
+	const modals = [...document.querySelectorAll("#auth-modal, #profile-modal, #premium-info-modal")];
+	const open = new Map(modals.map(m => [m, !m.classList.contains("hidden")]));
+	const obs = new MutationObserver(() => {
+		const changed = modals.filter(m => open.get(m) === m.classList.contains("hidden"));
+		const swap = changed.some(m => open.get(m)) && changed.some(m => !open.get(m));
+		changed.forEach(m => open.set(m, !open.get(m)));
+		if (!swap) return;
+		changed.forEach(m => m.classList.add("swap"));
+		requestAnimationFrame(() => requestAnimationFrame(() => changed.forEach(m => m.classList.remove("swap"))));
+	});
+	modals.forEach(m => obs.observe(m, { attributes: true, attributeFilter: ["class"] }));
+})();
+
+/* login / register / recover swap their contents while open */
+new MutationObserver(() => {
+	const modal = document.getElementById("auth-modal");
+	if (modal.classList.contains("hidden") || !window.GlitchFX) return;
+	GlitchFX.decode(modal.querySelectorAll(".fx-in, .auth-btn, .auth-switch-link"), { lock: [150, 700] });
+}).observe(document.getElementById("auth-content"), { childList: true });
+
+/* open animations + pixel heart, driven by glitch-fx.js */
+(function () {
+	const cells = [...document.querySelectorAll(".donate-heart i.on")];
+	const still = () => !window.GlitchFX;
+	const pick = a => a[Math.floor(Math.random() * a.length)];
+	const timers = new Map();
+	function glitchCell(c, ms) {
+		clearInterval(timers.get(c));
+		const end = performance.now() + ms;
+		const tick = () => {
+			if (performance.now() >= end) { c.className = "on"; clearInterval(timers.get(c)); return; }
+			c.className = "on hc-" + pick(["off", "ghost", "dim", "bright", "outline", "block"]);
+		};
+		timers.set(c, setInterval(tick, 80));
+		tick();
+	}
+	let beat = null;
+	["premium-info-modal", "profile-modal", "auth-modal"].forEach(id => {
+		const modal = document.getElementById(id);
+		let wasHidden = modal.classList.contains("hidden");
+		new MutationObserver(() => {
+			const hidden = modal.classList.contains("hidden");
+			if (hidden === wasHidden) return;
+			wasHidden = hidden;
+			const heart = id === "premium-info-modal";
+			if (heart && beat) { beat.stop(); beat = null; }
+			if (hidden || still()) return;
+			GlitchFX.decode(modal.querySelectorAll(".fx-in:not(.fx-love), .profile-col-label, #auth-content .auth-btn, #auth-content .auth-switch-link"), { lock: [150, 700] });
+			GlitchFX.decode(modal.querySelectorAll(".fx-love"), { lock: [150, 700], glow: "var(--love)" });
+			if (!heart) return;
+			cells.forEach(c => glitchCell(c, 200 + Math.random() * 900));
+			beat = GlitchFX.every(() => {
+				for (let n = 2 + Math.floor(Math.random() * 3); n > 0; n--) glitchCell(pick(cells), 100 + Math.random() * 400);
+			}, [1800, 3000], [2500, 6000]);
+		}).observe(modal, { attributes: true, attributeFilter: ["class"] });
+	});
+})();
+
 document.getElementById("premium-info-continue").onclick = () => {
 	closePremiumInfoModal(false);
 	startPremiumCheckout();
@@ -3301,7 +3089,7 @@ function setupViewTracking() {
 		for (const entry of entries) {
 			if (!entry.isIntersecting) continue;
 			const bitIndex = parseInt(entry.target.dataset.bitIndex, 10);
-			// entry.target.classList.add("seen-debug");
+      // entry.target.classList.add("seen-debug");
 			markViewed(bitIndex);
 		}
 	}, {
